@@ -1,0 +1,28 @@
+name: "A hairstyle, makeup or tattoo looks wrong · Un défaut · Ein Fehler"
+description: "Send me the link to the mod · Envoie-moi le lien du mod · Schick mir den Link zum Mod"
+title: "[Mod] "
+labels: [mod]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **EN** Please give the link to the page of the mod, not its file. English, French and German are all fine.
+        **FR** Donne le lien de la page du mod, pas son fichier. Tu peux écrire en français, en anglais ou en allemand.
+        **DE** Bitte gib den Link zur Seite des Mods an, nicht die Datei. Deutsch, Englisch und Französisch sind in Ordnung.
+  - type: input
+    id: lien
+    attributes: {label: "Link to the mod · Lien du mod · Link zum Mod", placeholder: "https://"}
+    validations: {required: true}
+  - type: textarea
+    id: probleme
+    attributes: {label: "What goes wrong? · Que se passe-t-il ? · Was geht schief?", description: "Error message or screenshot · Message d’erreur ou capture · Fehlermeldung oder Screenshot"}
+    validations: {required: true}
+  - type: input
+    id: race
+    attributes: {label: "Race, face or body · Race, visage ou corps · Volk, Gesicht oder Körper", placeholder: "Viera women, face 1"}
+  - type: input
+    id: version
+    attributes: {label: "Styleweave version"}
+  - type: dropdown
+    id: systeme
+    attributes: {label: "System · Système", options: ["Windows (.exe)", "Linux (AppImage)", "Linux (Flatpak)", "Source"]}

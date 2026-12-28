@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Styleweave
+Comment=Give the hairstyles, makeup and tattoos of your FFXIV mods to every race
+Comment[fr]=Donne les coiffures, le maquillage et les tatouages de tes mods FFXIV à toutes les races
+Comment[de]=Gibt Frisuren, Make-up und Tattoos deiner FFXIV-Mods an jedes Volk weiter
+Exec=styleweave %f
+Icon=io.github.rootcaster.Styleweave
+Categories=Graphics;3DGraphics;
+Terminal=false

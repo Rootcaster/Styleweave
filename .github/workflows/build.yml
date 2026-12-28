@@ -1,0 +1,72 @@
+name: Build
+on:
+  push: {branches: [main], tags: ['v*']}
+  workflow_dispatch:
+permissions: {contents: read}
+env: {PYTHON: '3.13'}
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '${{ env.PYTHON }}'}
+      - name: Dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libegl1 libgl1 libgl1-mesa-dri libglu1-mesa libopengl0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxkbcommon-x11-0 libdbus-1-3 flatpak flatpak-builder
+          pip install -r requirements.txt pyinstaller
+      - run: python check_texts.py
+      - run: python check_project.py
+      - run: python -m unittest test_updates
+        env: {QT_QPA_PLATFORM: offscreen}
+      - name: Program
+        run: |
+          pyinstaller --noconfirm --windowed --name styleweave --paths . --hidden-import PySide6.QtSvg --collect-submodules OpenGL.platform --collect-submodules OpenGL.arrays --add-data styleweave/styleweave.svg:styleweave --add-data styleweave/styleweave.qss:styleweave --add-data styleweave/check.svg:styleweave packaging/launch.py
+          packaging/slim.sh
+          xvfb-run -a dist/styleweave/styleweave --self-test
+      - name: AppImage
+        run: |
+          curl -fsSLo appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" | sha256sum -c
+          chmod +x appimagetool && mkdir -p output && packaging/appimage.sh ./appimagetool output/Styleweave-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a output/Styleweave-x86_64.AppImage --self-test
+      - name: Flatpak
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean --repo=repo build/flatpak packaging/io.github.rootcaster.Styleweave.yml
+          flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo repo output/Styleweave.flatpak io.github.rootcaster.Styleweave
+      - uses: actions/upload-artifact@v7
+        with: {name: linux, path: output/*, if-no-files-found: error}
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '${{ env.PYTHON }}'}
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python check_texts.py
+        env: {PYTHONUTF8: '1'}
+      - run: python check_project.py
+      - run: python -m unittest test_updates
+      - name: Program
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name Styleweave --icon packaging/styleweave.ico --paths . --hidden-import PySide6.QtSvg --collect-submodules OpenGL.platform --collect-submodules OpenGL.arrays --add-data "styleweave/styleweave.svg:styleweave" --add-data "styleweave/styleweave.qss:styleweave" --add-data "styleweave/check.svg:styleweave" packaging/launch.py
+          r=0; dist/Styleweave.exe --self-test --log check.txt || r=$?; cat check.txt || true; echo "code $r"; exit $r
+      - uses: actions/upload-artifact@v7
+        with: {name: windows, path: dist/Styleweave.exe, if-no-files-found: error}
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {path: f, merge-multiple: true}
+      - run: |
+          cd f && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          stage=; case "$GITHUB_REF_NAME" in *-*) stage=--prerelease;; esac       # 1.0.0-beta.3 is a trial version, 0.2.0 is not
+          gh release create "$GITHUB_REF_NAME" * $stage --title "Styleweave ${GITHUB_REF_NAME#v}" --notes-file ../packaging/release_notes.md
+        env: {GH_TOKEN: '${{ github.token }}'}

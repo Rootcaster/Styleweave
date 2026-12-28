@@ -1,0 +1,10 @@
+__pycache__/
+build/
+dist/
+*.spec
+*.pmp
+*.AppImage
+*.flatpak
+*.exe
+.flatpak-builder/
+/essais/

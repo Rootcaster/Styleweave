@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.rootcaster.Styleweave</id>
+  <name>Styleweave</name>
+  <summary>Give the hairstyles, makeup and tattoos of your FFXIV mods to every race</summary>
+  <summary xml:lang="fr">Donne les coiffures, le maquillage et les tatouages de tes mods FFXIV à toutes les races</summary>
+  <summary xml:lang="de">Gibt Frisuren, Make-up und Tattoos deiner FFXIV-Mods an jedes Volk weiter</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.rootcaster"><name>RootCaster</name></developer>
+  <description><p>Takes the hairstyles, the makeup and the tattoos of a Penumbra mod, fits them to other races, faces and bodies, women and men, with a 3D preview, and creates a new pack. Still in development.</p></description>
+  <launchable type="desktop-id">io.github.rootcaster.Styleweave.desktop</launchable>
+  <url type="homepage">https://github.com/Rootcaster/Styleweave</url>
+  <url type="bugtracker">https://github.com/Rootcaster/Styleweave/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-28" type="stable"/>
+  </releases>
+</component>
