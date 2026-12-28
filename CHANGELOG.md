@@ -6,6 +6,26 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- Tools on the right of the preview, for each race, face or body. Hair: clear the ears, lift off the skin, move with the mouse, smooth, erase, remove a strand, move, turn, size and volume. Makeup and tattoos: move, size, turn and erase the drawing.
+- “Copy to the other checked ones”, for the corrections of hairstyles and makeup.
+- A body below the head in the preview of the hairstyles.
+- “Remove the Miqo’te ears”, checked by default: the ears, which are part of the hairstyles of the Miqo’te, do not go to the other races.
+- Ears of the game for the Miqo’te who receive a hairstyle made for another race.
+
+### Changed
+
+- The bodies of the game are now called “Vanilla”.
+- The races, faces and bodies are listed below the preview: a box gives the item, a name shows it.
+- “The closest one” first takes a version of the hairstyle made without these ears.
+
+### Fixed
+
+- The “Taken from” list was ignored, for hairstyles and makeup.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
@@ -17,5 +37,6 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Tattoos carried from body to body (Bibo+ and its relatives, Gen3, TBSE, HR3, FluxHD, Otopop, bodies of the game), with their relief and their glow.
 - 3D preview next to the original, and a pack that keeps every option of the original mod.
 
-[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Rootcaster/Styleweave/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.1.0

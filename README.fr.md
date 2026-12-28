@@ -17,7 +17,7 @@ Styleweave donne **les coiffures, le maquillage et les tatouages de tes mods Fin
 
 - Final Fantasy XIV et [Penumbra](https://github.com/xivdev/Penumbra).
 - Un **mod avec une coiffure, un maquillage ou un tatouage** : un fichier `.pmp` ou `.zip`, ou un mod déjà installé dans Penumbra.
-- Pour les tatouages : le corps pour lequel le mod est fait et celui que tu veux, tous deux installés dans Penumbra. Les corps du jeu sont toujours là.
+- Pour les tatouages : le corps pour lequel le mod est fait et celui que tu veux, tous deux installés dans Penumbra. Les corps Vanilla, ceux du jeu, sont toujours là.
 
 Styleweave ne contient aucun mod, aucun corps et aucun fichier du jeu.
 
@@ -37,7 +37,7 @@ Le programme Windows n’est pas signé : SmartScreen peut afficher un avertisse
 1. **Premier lancement.** Vérifie les deux dossiers trouvés par Styleweave : tes mods Penumbra et le jeu.
 2. **Ouvre un mod.** À gauche, Styleweave liste ce qu’il contient.
 3. **Coche les races, les visages ou les corps** qui doivent aussi l’avoir. Ceux qui l’ont déjà ne sont pas dans la liste.
-4. **Regarde le résultat.** L’original est à gauche, la nouvelle version à droite.
+4. **Regarde le résultat.** L’original est à gauche, la nouvelle version à droite. Retouche-le si besoin avec les outils de droite : dégage les cheveux des oreilles, ou déplace, agrandis, tourne et efface un maquillage ou un tatouage.
 5. **Exporte le pack** et importe-le dans Penumbra. Active-le à la place du mod d’origine. Donne à un tatouage une priorité plus haute qu’à ton corps.
 
 ## Réglages
@@ -50,9 +50,9 @@ Tu peux tout annuler, et tes projets s’enregistrent tout seuls.
 
 ## Corps pour les tatouages
 
-- **Femmes** : Bibo+ et les corps qui partagent sa peau (YAB+, Rue+, Tre+, LavaBod+…), Gen3 (Pythia, Tight & Firm…), corps du jeu.
-- **Hommes** : TBSE, HR3, corps du jeu.
-- **Lalafells** : FluxHD, Otopop, corps du jeu.
+- **Femmes** : Bibo+ et les corps qui partagent sa peau (YAB+, Rue+, Tre+, LavaBod+…), Gen3 (Pythia, Tight & Firm…), corps Vanilla.
+- **Hommes** : TBSE, HR3, corps Vanilla.
+- **Lalafells** : FluxHD, Otopop, corps Vanilla.
 
 ## Limites
 

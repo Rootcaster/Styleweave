@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
-from . import hair, lamp, makeup, races, skin, sqpack, tex, textures
+from . import hair, lamp, makeup, races, retouch, skin, sqpack, tex, textures
 from .language import txt
 norm = lambda n: n.replace('\\', '/').lower()
 FOLDER = 'styleweave/'
@@ -124,13 +124,13 @@ def _by_race(g):
 
 
 quiet = lambda t: None
-def add_races(mod, h, a, targets, length=None, say=quiet):
+def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None):
     """Hairstyle h, made for race a, also given to the races of targets. Returns the notes of each conversion."""
     notes = {}; done = {}; at = [(g, o, n) for g, o, k, n in mod.files() if k == hair.key(a, h)]; owned = {k: n for _, _, k, n in mod.files()}
     for b in targets:
         every = []; say(txt(races.RACES[b]))
         for g, o, n in at:
-            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length)
+            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()))
             raw, wanted, skeleton, notes[b] = done[n, b]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl')}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; every += [w for w in wanted if w not in every]
             if g and _by_race(g):
                 name = races.RACES[b]; there = next((x for x in g['Options'] if x['Name'] == name), None)
@@ -171,17 +171,18 @@ def renumber(mod, h, n):
 
 # ---------- makeup
 def nearest_face(have, to): return min(have, key=lambda x: (races.woman(x[0]) != races.woman(to[0]), x[1] % 100 != to[1] % 100, x))
-def add_faces(mod, targets, source=None, whole=False, strength=1., side=1, say=quiet):
+def add_faces(mod, targets, source=None, whole=False, strength=1., side=1, say=quiet, ops=None):
     """The makeup of the mod, also given to the faces of targets: [(race, face)]. source: the face it is taken from; by default, of the race asked or the first, the one with the same number."""
     have = sorted(mod.contents()['makeup']); owned = {k for _, _, k, _ in mod.files()}; done = {}
     if not have: raise ValueError(txt('This mod does not change the skin of a face.'))
     for rb, fb in targets:
         say(f'{txt(races.RACES[rb])} · {fb}'); ra, fa = source or nearest_face(have, (rb, fb))
+        moved = retouch.slide(retouch.face(rb, fb), (ops or {}).get((rb, fb), ()))
         for g, o, k, n in list(mod.files()):
             for kind, p in makeup.paths(ra, fa).items():
                 q = makeup.paths(rb, fb).get(kind)
                 if k != p or not q or q in owned: continue
-                if (n, q) not in done: done[n, q] = mod.put(tex.tex(makeup.convert(mod.face(n, ra, fa, kind, side), ra, fa, rb, fb, kind, whole, strength)), q.split('/')[-1])
+                if (n, q) not in done: done[n, q] = mod.put(tex.tex(retouch.redraw(makeup.convert(mod.face(n, ra, fa, kind, side), ra, fa, rb, fb, kind, whole, strength), moved and np.asarray(textures.decode(sqpack.read(q))), moved, kind)), q.split('/')[-1])
                 o['Files'][q] = done[n, q]
 
 
@@ -227,7 +228,10 @@ def lights(mod, skin_of):
     return r if any(r.values()) else {}
 
 
-def add_skins(mod, targets, bodies, source=None, whole=False, strength=1., side=1, say=quiet):
+def _unlit(a, kind, shines):
+    if kind == 'norm' and shines: a = a.copy(); a[..., 3] = 0
+    return a
+def add_skins(mod, targets, bodies, source=None, whole=False, strength=1., side=1, say=quiet, ops=None):
     """The tattoos of the mod, also given to the bodies of targets: [(body, who)]. source: the (body, who) they are taken from; by default the closest one. Returns what was done: {target: kinds}."""
     files = [(o, k, n, skin.recognise(k)) for _, o, k, n in mod.files()]; have = sorted({w[:2] for *_, w in files if w}); owned = {skin.plain(k) for _, k, _, _ in files}; done, report, ready = {}, {}, {}
     if not have: raise ValueError(txt('This mod does not change the skin of a body.'))
@@ -240,7 +244,7 @@ def add_skins(mod, targets, bodies, source=None, whole=False, strength=1., side=
             if x != kind and l and (new := picture(min(l)[2])) is not None: r.append((new, [c for *_, c in bodies.skins(*a, x)], x))
         return r
     for nb, wb in targets:
-        say(f'{txt(skin.LABELS[nb])} · {txt(wb)}'); na, wa = source or nearest_skin(have, (nb, wb)); report[nb, wb] = kinds = set(); here = lights(mod, (na, wa)); of = skin.material(nb, wb, bodies.mods) if here else None; shines = bool(of and lamp.can_shine(of[1]))
+        say(f'{txt(skin.LABELS[nb])} · {txt(wb)}'); na, wa = source or nearest_skin(have, (nb, wb)); report[nb, wb] = kinds = set(); here = lights(mod, (na, wa)); of = skin.material(nb, wb, bodies.mods) if here else None; shines = bool(of and lamp.can_shine(of[1])); fixes = (ops or {}).get((nb, wb), ()); moved = retouch.slide(retouch.on_dummy(bodies, nb, wb, skin.dummy_of(nb, wb)), fixes, side=side) if fixes else None
         for o, k, n, w in files:
             if shines and n in here and of[0] not in owned:       # the light of the tattoo, in the material of the new body
                 if (n, of[0]) not in done: done[n, of[0]] = mod.put(lamp.lit(of[1], here[n]) if here[n] else of[1], of[0].split('/')[-1])
@@ -252,6 +256,6 @@ def add_skins(mod, targets, bodies, source=None, whole=False, strength=1., side=
                 own, bare = bodies.skins(nb, wb, kind, 1), [c for *_, c in bodies.skins(na, wa, kind)]; new = picture(n); done[n, q] = None
                 if own and new is not None and (bare or whole):
                     if (n, na, wa) not in ready: ready.clear(); ready[n, na, wa] = skin.base_of(new, bare, kind, skin.zone_of(beside(o, (na, wa), kind)) if kind != 'base' and skin.without(new, bare)[1] > makeup.KNOWN else None) if bare else (new, None)
-                    old, only = ready[n, na, wa]; done[n, q] = mod.put(tex.tex(skin.convert(new, old, own[0][2], bodies.plan(na, nb, side), kind, whole, strength, None if whole else only, shines)), q.split('/')[-1])
+                    old, only = ready[n, na, wa]; done[n, q] = mod.put(tex.tex(retouch.redraw(skin.convert(new, old, own[0][2], bodies.plan(na, nb, side), kind, whole, strength, None if whole else only, shines), _unlit(own[0][2], kind, shines), moved, kind)), q.split('/')[-1])
             if done[n, q]: o['Files'][q] = done[n, q]; kinds.add(kind)
     return report

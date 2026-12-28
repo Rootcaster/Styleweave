@@ -2,9 +2,11 @@
 import re
 from functools import lru_cache
 import numpy as np
-from . import geo, mdl, races
+from . import geo, mdl, races, sqpack, textures
 KEY = re.compile(r'^chara/human/c(\d{4})/obj/hair/h(\d{4})/model/c\1h\2_hir\.mdl$')
 MATERIAL = re.compile(r'^/mt_c(\d{4})h(\d{4})_(.+)\.mtrl$')
+CATS = '0701', '0801'       # the ears of the Miqo'te are part of their hairstyles
+TUFT = .04
 GAP = .0025       # at least this far from the skin, when the original was
 def key(r, h): return f'chara/human/c{r}/obj/hair/h{h:04}/model/c{r}h{h:04}_hir.mdl'
 
@@ -32,9 +34,79 @@ def shorten(Q, b, length):
     neck = np.concatenate([m.P for m in races.face(b, _faces(b)[0])[0]])[:, 1].min(); d = np.maximum(neck + .03 - Q[:, 1], 0); t = np.minimum(d / .06, 1); f = 1 + (length - 1) * t; r = Q.copy(); r[:, 1] = Q[:, 1] + d - d * f; return r
 
 
-def convert(raw, a, b, h, number=None, length=None):
-    """raw: model of race a, hairstyle h. Returns (model for race b, [(material needed, material of the mod it copies)], skeleton needed or None, notes). number: new number of the hairstyle, the same by default. length: 1 is the usual one for this race."""
-    n = number or h; meshes, extra = mdl.read(raw); notes = {}; wanted = []; P = [m.P for m in meshes]; Q = []; every = sorted({o for m in meshes for o in m.bones if o.startswith('j_ex_')})
+# ---------- ears of the Miqo'te
+def _pieces(m):
+    """(piece of each triangle, weight of each piece on the bones of the ears, weight of each point)"""
+    o = [i for i, x in enumerate(m.bones) if x.startswith('j_mimi')]
+    part = np.zeros(len(m.tris), int)
+    for i, (at, n, _) in enumerate(m.subs): part[at:at + n] = i + 1       # the hairstyles of the game touch the ears, in another part of the model
+    t = geo.weld_vertices(np.c_[m.P[m.tris.ravel()], np.repeat(part, 3)]).reshape(-1, 3); p = geo.pieces(int(t.max()) + 1, np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])[t[:, 0]]
+    w = m.weights()[:, o].sum(1); return p, np.bincount(p, w[m.tris].mean(1)) / np.maximum(np.bincount(p), 1), w
+def ears(m):
+    """Triangles of the ears, with what hangs from them. An ear is a piece on its own, held by its bone; a strand beside it follows it only a little."""
+    if not len(m.tris) or not any(x.startswith('j_mimi') for x in m.bones): return np.zeros(len(m.tris), bool)
+    p, w, _ = _pieces(m); return (w > .4)[p]
+def _tufts(m, E):
+    """Triangles of the short tufts planted around the ears E, which would leave an empty ring. The real strands are longer."""
+    if not len(m.tris) or not any(x.startswith('j_mimi') for x in m.bones): return np.zeros(len(m.tris), bool)
+    p, _, w = _pieces(m); n = p.max() + 1; c = m.tris.ravel(); q = np.repeat(p, 3); most, low, high = np.zeros(n), np.full((n, 3), 9.), np.full((n, 3), -9.); np.maximum.at(most, q, w[c]); np.minimum.at(low, q, m.P[c]); np.maximum.at(high, q, m.P[c]); small = np.linalg.norm(high - low, axis=1) < TUFT
+    near = np.zeros(m.vc, bool); v = np.unique(c[small[q]]); near[v] = [((E - x) ** 2).sum(1).min() < .02 ** 2 for x in m.P[v]]; all_near = np.ones(n, bool); np.logical_and.at(all_near, q, near[c]); return (small & (most > .05) & all_near)[p]
+def _only(m, keep):
+    """The mesh with these triangles only."""
+    m = m.copy(); new = np.cumsum(keep) - 1; keys = [(n, new[c[k] // 3] * 3 + c[k] % 3, v[k]) for n, c, v in m.keys if (k := keep[c // 3]).any()]; m.keep_tris(keep); m.keys = keys; m.subs = [s for s in m.subs if s[1]]; return mdl.compact(m)
+def _sleeves(m, E):
+    """Triangles of the bands of hair wrapped around the ears E: a piece on its own, open at both ends, close to the ear all around."""
+    r = np.zeros(len(m.tris), bool)
+    if not len(m.tris): return r
+    w = geo.weld_vertices(m.P); t = w[m.tris]; n = int(w.max()) + 1; e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); p = geo.pieces(n, e[:, 0], e[:, 1]); P = np.zeros((n, 3)); P[w] = m.P; used = np.unique(t)
+    low, high = np.full((p.max() + 1, 3), 9.), np.full((p.max() + 1, 3), -9.); np.minimum.at(low, p[used], P[used]); np.maximum.at(high, p[used], P[used]); size = np.linalg.norm(high - low, axis=1); beside = ((low < E.max(0)) & (high > E.min(0))).all(1)
+    for i in np.nonzero((size > .03) & (size < .15) & beside)[0]:
+        v = used[p[used] == i]
+        if max(((E - x) ** 2).sum(1).min() for x in P[v]) > .04 ** 2: continue
+        f = p[t[:, 0]] == i; a = np.sort(np.concatenate([t[f][:, [0, 1]], t[f][:, [1, 2]], t[f][:, [2, 0]]]), 1); a, c = np.unique(a[a[:, 0] != a[:, 1]], axis=0, return_counts=True); a = a[c == 1]       # its edges
+        if not len(a): continue
+        q = geo.pieces(n, a[:, 0], a[:, 1])[a[:, 0]]; ends = [np.unique(a[q == k]) for k in np.unique(q)]; ends = [x for x in ends if (np.bincount(a.ravel())[x] == 2).all()]
+        if len(ends) == 2 and all(np.linalg.norm(np.ptp(P[x], axis=0)) > .015 and _around(P[x], E) for x in ends): r |= f
+    return r
+def _around(Q, E):
+    """Does this closed edge go around an ear, seen along it?"""
+    side = E[(E[:, 0] > 0) == (Q[:, 0].mean() > 0)]
+    if not len(side): return False
+    C = Q.mean(0); _, _, V = np.linalg.svd(Q - C, full_matrices=False); a = np.sort(np.arctan2(*((Q - C) @ V[:2].T).T)); near = side[np.argsort(((side - C) ** 2).sum(1))[:8]].mean(0) - C; return np.diff(np.r_[a, a[0] + 2 * np.pi]).max() < 1.6 and np.linalg.norm(near) < np.linalg.norm(Q - C, axis=1).max()
+def without_ears(meshes):
+    r = []; found = [ears(m) if m.vc else None for m in meshes]; E = [m.P[np.unique(m.tris[e])] for m, e in zip(meshes, found) if m.vc and e.any()]
+    if not E: return meshes
+    E = np.concatenate(E)
+    for m, e in zip(meshes, found):
+        if m.vc and (e := e | _tufts(m, E) | _sleeves(m, E)).any():
+            if e.all(): continue
+            m = _only(m, ~e)
+        r.append(m)
+        o = [x for x in m.bones if x.startswith('j_mimi')]
+        if m.vc and o:       # the strands beside them follow the head
+            W = m.weights(); l = [x for x in m.bones if x not in o]; names = l if 'j_kao' in l else [*l, 'j_kao']; V = np.zeros((m.vc, len(names))); V[:, :len(l)] = W[:, [m.bones.index(x) for x in l]]; V[:, names.index('j_kao')] += W[:, [m.bones.index(x) for x in o]].sum(1); m.set_weights(names, V)
+    return r
+@lru_cache(None)
+def _game_ears(r, h):
+    """(ears of a hairstyle of the game, files of their material), or None."""
+    if not races.exists(key(r, h)): return None
+    l = [_only(m, e) for m in mdl.read(sqpack.read(key(r, h)))[0] if m.vc and (e := ears(m)).any()]; files = set()
+    for m in l:
+        k = MATERIAL.match(m.mat)
+        if k: m.mat = f'chara/human/c{k[1]}/obj/hair/h{k[2]}/material/v0001{m.mat}'       # a full path: the material of the game itself
+        if not (raw := sqpack.read(m.mat)): return None
+        files |= {m.mat.lower(), *(x.lower() for x in textures.material(raw)[2].values())}
+    return (l, files) if l else None
+def ears_for(r, h, owned):
+    """Ears of the game for a Miqo'te. owned: files that the mod replaces; ears that use them would be drawn with its own pictures."""
+    return next(([m.copy() for m in e[0]] for n in (h, *range(1, 13)) if (e := _game_ears(r, n)) and not e[1] & set(owned)), [])
+
+
+def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=()):
+    """raw: model of race a, hairstyle h. Returns (model for race b, [(material needed, material of the mod it copies)], skeleton needed or None, notes). number: new number of the hairstyle, the same by default. length: 1 is the usual one for this race. no_ears: those of the Miqo'te do not go to the other races. ops: corrections made by hand, see retouch.py. owned: files that the mod replaces."""
+    n = number or h; meshes, extra = mdl.read(raw); notes = {}
+    if no_ears and a in CATS and b not in CATS: meshes = without_ears(meshes)
+    wanted = []; P = [m.P for m in meshes]; Q = []; every = sorted({o for m in meshes for o in m.bones if o.startswith('j_ex_')})
     for m in meshes:
         W = m.weights(); q, L = races.move(m.P, W, m.bones, a, b) if m.vc and m.bones else (m.P, np.tile(np.eye(3), (m.vc, 1, 1))); Q.append(q)
         if m.vc:
@@ -65,4 +137,6 @@ def convert(raw, a, b, h, number=None, length=None):
                 for m in meshes:
                     if m.vc and set(m.bones) & set(every):
                         W = m.weights(); keep = [o for o in m.bones if o not in every]; names = keep if 'j_kao' in keep else [*keep, 'j_kao']; V = np.zeros((m.vc, len(names))); V[:, :len(keep)] = W[:, [m.bones.index(o) for o in keep]]; V[:, names.index('j_kao')] += W[:, [m.bones.index(o) for o in m.bones if o in every]].sum(1); m.set_weights(names, V)
+    if b in CATS and a not in CATS: meshes += ears_for(b, n, owned)
+    if ops: from . import retouch; meshes = retouch.hairstyle(meshes, b, ops)
     return mdl.write([m for m in meshes if m.vc], extra['bonebb']), [w for w in wanted if w[0] != w[1]], skeleton, notes

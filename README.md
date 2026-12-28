@@ -17,7 +17,7 @@ Styleweave gives **the hairstyles, makeup and tattoos of your Final Fantasy XIV 
 
 - Final Fantasy XIV and [Penumbra](https://github.com/xivdev/Penumbra).
 - A **mod with a hairstyle, a makeup or a tattoo**: a `.pmp` or `.zip` file, or a mod already installed in Penumbra.
-- For tattoos: the body the mod is made for and the one you want, both installed in Penumbra. The bodies of the game are always there.
+- For tattoos: the body the mod is made for and the one you want, both installed in Penumbra. The Vanilla bodies, those of the game, are always there.
 
 Styleweave contains no mod, no body and no game file.
 
@@ -37,7 +37,7 @@ The Windows program is not signed, so SmartScreen may warn you.
 1. **First start.** Check the two folders Styleweave found: your Penumbra mods and the game.
 2. **Open a mod.** On the left, Styleweave lists what it contains.
 3. **Check the races, faces or bodies** that should also get it. Those that already have it are not listed.
-4. **Look at the result.** The original is on the left, the new version on the right.
+4. **Look at the result.** The original is on the left, the new version on the right. Correct it with the tools on the right if needed: move the hair out of the ears, or move, resize, turn and erase a makeup or a tattoo.
 5. **Export the pack** and import it into Penumbra. Enable it instead of the original mod. Give a tattoo a higher priority than your body.
 
 ## Settings
@@ -50,9 +50,9 @@ You can undo everything, and your projects are saved by themselves.
 
 ## Bodies for tattoos
 
-- **Women**: Bibo+ and the bodies that share its skin (YAB+, Rue+, Tre+, LavaBod+…), Gen3 (Pythia, Tight & Firm…), body of the game.
-- **Men**: TBSE, HR3, body of the game.
-- **Lalafell**: FluxHD, Otopop, body of the game.
+- **Women**: Bibo+ and the bodies that share its skin (YAB+, Rue+, Tre+, LavaBod+…), Gen3 (Pythia, Tight & Firm…), Vanilla body.
+- **Men**: TBSE, HR3, Vanilla body.
+- **Lalafell**: FluxHD, Otopop, Vanilla body.
 
 ## Limits
 

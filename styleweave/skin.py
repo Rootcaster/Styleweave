@@ -27,7 +27,7 @@ BODIES = {       # name: (race of the models, end of the name of the skin materi
     'Game (men)': ('0101', None, (), dict(zip(MEN, (_game('0101'), _game('0301'), _game('1301'), _game('1301', '0101'), _game('1701'))))),
     'Game (Roegadyn, Hrothgar men)': ('0901', None, (), {'Roegadyn': _game('0901'), 'Hrothgar': _game('1501')}),
     'Game (Lalafell)': ('1101', None, (), {'Lalafell': _game('1101')})}
-LABELS = {n: n for n in BODIES} | {'Bibo+': 'Bibo+ (also YAB+, Rue+, Tre+, LavaBod+…)', 'Gen3': 'Gen3 (Pythia, Tight & Firm…)', 'FluxHD (women)': 'FluxHD, women', 'FluxHD (men)': 'FluxHD, men', 'Game (women)': 'Body of the game, women', 'Game (men)': 'Body of the game, men', 'Game (Roegadyn, Hrothgar men)': 'Body of the game, tall men', 'Game (Lalafell)': 'Body of the game, Lalafell'}
+LABELS = {n: n for n in BODIES} | {'Bibo+': 'Bibo+ (also YAB+, Rue+, Tre+, LavaBod+…)', 'Gen3': 'Gen3 (Pythia, Tight & Firm…)', 'FluxHD (women)': 'FluxHD, women', 'FluxHD (men)': 'FluxHD, men', 'Game (women)': 'Vanilla body, women', 'Game (men)': 'Vanilla body, men', 'Game (Roegadyn, Hrothgar men)': 'Vanilla body, tall men', 'Game (Lalafell)': 'Vanilla body, Lalafell'}
 def mirror(name): return BODIES[name][1] is None       # the skin of the game shows the same half on both sides
 OTHER = {'tf3gen3hrothf': 'tfgen3hrothf', 'tfgen3viera_': 'tfgen3vieraf_'}       # names used by some mods for the same thing
 def plain(path):
@@ -269,3 +269,9 @@ def convert(new, old, own, plan, kind='base', whole=False, strength=1., only=Non
     r = makeup.carry(new, old, own, at, keep, whole, strength, turns(at) if kind == 'norm' else None, only)
     if kind == 'norm' and not shines: r[..., 3] = np.clip(makeup.size(own, r.shape[1], r.shape[0])[..., 3], 0, 255)
     return r
+
+
+# Race whose dummy stands for a skin.
+_WHO = {('w', WOMEN[0]): '0201', ('w', 'Highlander'): '0401', ('w', 'Raen'): '1401', ('w', 'Xaela'): '1401', ('w', 'Hrothgar'): '1601', ('w', 'Viera'): '1801', ('m', MEN[0]): '0101', ('m', 'Highlander'): '0301', ('m', 'Raen'): '1301', ('m', 'Xaela'): '1301', ('m', 'Viera'): '1701', ('m', 'Roegadyn'): '0901', ('m', 'Hrothgar'): '1501'}
+DUMMIES = {(n, w): r if 'Lalafell' in l else _WHO['w' if races.woman(r) else 'm', w] for n, (r, _, _, l) in BODIES.items() for w in l}
+def dummy_of(name, who): return DUMMIES[name, who]

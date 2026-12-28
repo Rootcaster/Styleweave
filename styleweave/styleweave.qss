@@ -57,3 +57,8 @@ QWidget#body_row {background:#422b12;border-radius:9px}
 QPushButton#catalogTool {text-align:left;padding:8px 5px;border-radius:6px}
 QLabel#phrase {color:#86efdb;font-size:13px}
 QLabel#warn {color:#2e2106;background:#f2c94c;padding:8px;border-radius:7px}
+
+QPushButton#choice {text-align:left;padding:3px 8px;border:1px solid transparent;background:transparent;border-radius:6px}
+QPushButton#choice:hover {background:#432f19}
+QPushButton#choice:checked {background:#6b4413;color:#fff4e4}
+QCheckBox#group {font-weight:650;color:#86efdb}

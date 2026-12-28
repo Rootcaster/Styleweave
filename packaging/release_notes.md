@@ -1,37 +1,40 @@
-# Patch notes · 0.1.0
+# Patch notes · 0.2.0
 
 ## English
 
-**First version, still in development: expect bugs.** If something looks wrong, [send me the link to the mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
+**Still in development: expect bugs.** If something looks wrong, [send me the link to the mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
 
-- **Hairstyles, makeup and tattoos in one program.** Open a mod: Styleweave finds what it contains.
-- **Every race, women and men.** Check the races, faces or bodies that should also get it.
-- **Hairstyles** are fitted to the head of each race. You can change their length, or move them to another number.
-- **Makeup** goes from one face to another, and each face keeps its own skin.
-- **Tattoos** go from one body to another: Bibo+ and its relatives, Gen3, TBSE, HR3, FluxHD, Otopop and the bodies of the game. Tattoos that glow keep their glow.
-- **Preview** next to the original. The pack keeps all the options of the mod.
+- **Tools on the right**: move the hair out of the ears and off the skin, drag, smooth, erase or remove strands, change the size and the volume. Makeup and tattoos can be moved, resized, turned and erased. Each race keeps its own corrections.
+- **Races, faces and bodies** are now below the preview.
+- **Preview of the hairstyles**: a body below the head shows whether the hair sinks into the skin.
+- **Miqo’te ears**: they are part of the hairstyle, and no longer go to the other races. Uncheck “Remove the Miqo’te ears” to keep them.
+- **Miqo’te** who receive a hairstyle made for another race now have ears.
+- **Fixed**: the “Taken from” list was ignored. It now changes the preview and the pack, for hairstyles and makeup.
+- When a mod has several versions of a hairstyle, the closest one is now a version made without these ears.
 
 ## Français
 
-**Première version, encore en développement : attends-toi à des bugs.** Si quelque chose s’affiche mal, [envoie-moi le lien du mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
+**Encore en développement : attends-toi à des bugs.** Si quelque chose s’affiche mal, [envoie-moi le lien du mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
 
-- **Coiffures, maquillage et tatouages dans un seul logiciel.** Ouvre un mod : Styleweave trouve ce qu’il contient.
-- **Toutes les races, femmes et hommes.** Coche les races, les visages ou les corps qui doivent aussi l’avoir.
-- **Les coiffures** sont ajustées à la tête de chaque race. Tu peux changer leur longueur ou leur donner un autre numéro.
-- **Le maquillage** passe d’un visage à un autre, et chaque visage garde sa propre peau.
-- **Les tatouages** passent d’un corps à un autre : Bibo+ et ses proches, Gen3, TBSE, HR3, FluxHD, Otopop et les corps du jeu. Ceux qui brillent gardent leur lueur.
-- **Aperçu** à côté de l’original. Le pack garde toutes les options du mod.
+- **Outils à droite** : dégage les cheveux des oreilles et de la peau, tire, lisse, gomme ou enlève des mèches, change la taille et le volume. Le maquillage et les tatouages se déplacent, s’agrandissent, se tournent et s’effacent. Chaque race garde ses retouches.
+- **Les races, visages et corps** sont maintenant sous l’aperçu.
+- **Aperçu des coiffures** : un corps sous la tête montre si les cheveux rentrent dans la peau.
+- **Oreilles de miqo’te** : elles font partie de la coiffure et ne passent plus aux autres races. Décoche « Enlever les oreilles de miqo’te » pour les garder.
+- **Les miqo’tes** qui reçoivent une coiffure faite pour une autre race ont maintenant leurs oreilles.
+- **Corrigé** : la liste « Repris de » était ignorée. Elle change maintenant l’aperçu et le pack, pour les coiffures et le maquillage.
+- Quand un mod contient plusieurs versions d’une coiffure, « Le plus proche » choisit d’abord une version sans ces oreilles.
 
 ## Deutsch
 
-**Erste Version, noch in Entwicklung: Rechne mit Fehlern.** Wenn etwas falsch aussieht, [schick mir den Link zum Mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
+**Noch in Entwicklung: Rechne mit Fehlern.** Wenn etwas falsch aussieht, [schick mir den Link zum Mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
 
-- **Frisuren, Make-up und Tattoos in einem Programm.** Öffne einen Mod: Styleweave findet, was er enthält.
-- **Jedes Volk, Frauen und Männer.** Hak die Völker, Gesichter oder Körper an, die es auch bekommen sollen.
-- **Frisuren** werden an den Kopf jedes Volkes angepasst. Du kannst ihre Länge ändern oder ihnen eine andere Nummer geben.
-- **Make-up** wandert von Gesicht zu Gesicht, und jedes Gesicht behält seine eigene Haut.
-- **Tattoos** wandern von Körper zu Körper: Bibo+ und verwandte Körper, Gen3, TBSE, HR3, FluxHD, Otopop und die Körper des Spiels. Leuchtende Tattoos leuchten weiter.
-- **Vorschau** neben dem Original. Das Paket behält alle Optionen des Mods.
+- **Werkzeuge rechts**: Leg Ohren frei, heb Haare von der Haut ab, zieh, glätte, radiere oder entferne Strähnen, ändere Größe und Volumen. Make-up und Tattoos lassen sich verschieben, vergrößern, drehen und radieren. Jedes Volk behält seine eigenen Anpassungen.
+- **Völker, Gesichter und Körper** stehen jetzt unter der Vorschau.
+- **Vorschau der Frisuren**: Ein Körper unter dem Kopf zeigt, ob Haare in die Haut einsinken.
+- **Miqo’te-Ohren**: Sie sind Teil der Frisur und gehen nicht mehr auf andere Völker über. Entferne das Häkchen bei „Miqo’te-Ohren entfernen“, um sie zu behalten.
+- **Miqo’te**, die eine Frisur eines anderen Volkes bekommen, haben jetzt ihre Ohren.
+- **Behoben**: Die Liste „Übernommen von“ wurde ignoriert. Sie ändert jetzt Vorschau und Paket, bei Frisuren und Make-up.
+- Enthält ein Mod mehrere Versionen einer Frisur, nimmt „Dem ähnlichsten“ zuerst eine ohne diese Ohren.
 
 ## Download · Téléchargement
 

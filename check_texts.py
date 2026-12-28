@@ -2,7 +2,7 @@
 import ast, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from styleweave import help_text, own, phrases, races, skin
+from styleweave import help_text, own, phrases, races, retouch, skin
 SKIP = 'texts.py', 'movement.py', 'motion.py', 'illustrations.py'       # shared files whose sentences are never shown here
 from styleweave.texts import TEXTS
 
@@ -14,12 +14,12 @@ def used_texts():
         for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
             if not isinstance(n, ast.Call): continue
             title = getattr(n.func, 'id', getattr(n.func, 'attr', ''))
-            if title in ('txt', 'label', 'make_button', 'slider', '_slider', 'ch', 'run_job', 'show_outfit', 'line'):
+            if title in ('txt', 'label', 'make_button', 'slider', '_slider', 'ch', 'run_job', 'show_outfit', 'line', 'number', 'box', 'mm'):
                 for a in [*n.args, *[k.value for k in n.keywords if k.arg == 'help_text']]:
                     for c in ([a.body, a.orelse] if isinstance(a, ast.IfExp) else [a]):
                         if isinstance(c, ast.Constant) and isinstance(c.value, str) and (title == 'txt' or len(c.value) > 2): r.setdefault(c.value, f.name)
-    for l in (own.SAY.values(), phrases.PHRASES, races.RACES.values(), skin.LABELS.values(), [w for *_, l in skin.BODIES.values() for w in l], help_text.ABOUT, [x for g in help_text.GUIDE for x in g], ('Front', 'Back', 'Side', 'Other side', 'Women', 'Men')): [r.setdefault(x, 'tables') for x in l]
-    [r.pop(x, None) for x in ('Styleweave', 'eyebrow', 'length', 'strength', 'phrase', 'brand', 'body_name', 'warn', 'dimension')]
+    for l in ([x for t in retouch.TOOLS.values() for x in t], [g for k in retouch.GROUPS.values() for g in k], [n for _, n in retouch.SIDES], own.SAY.values(), phrases.PHRASES, races.RACES.values(), skin.LABELS.values(), [w for *_, l in skin.BODIES.values() for w in l], help_text.ABOUT, [x for g in help_text.GUIDE for x in g], ('Front', 'Back', 'Side', 'Other side', 'Women', 'Men')): [r.setdefault(x, 'tables') for x in l]
+    [r.pop(x, None) for x in ('local', 'mirror', 'Styleweave', 'eyebrow', 'length', 'strength', 'phrase', 'brand', 'body_name', 'warn', 'dimension')]
     return r
 
 

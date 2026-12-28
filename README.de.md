@@ -17,7 +17,7 @@ Styleweave gibt **die Frisuren, das Make-up und die Tattoos deiner Final-Fantasy
 
 - Final Fantasy XIV und [Penumbra](https://github.com/xivdev/Penumbra).
 - Einen **Mod mit einer Frisur, einem Make-up oder einem Tattoo**: eine `.pmp`- oder `.zip`-Datei oder einen Mod, der schon in Penumbra installiert ist.
-- Für Tattoos: den Körper, für den der Mod gemacht ist, und den gewünschten Körper, beide in Penumbra installiert. Die Körper des Spiels sind immer da.
+- Für Tattoos: den Körper, für den der Mod gemacht ist, und den gewünschten Körper, beide in Penumbra installiert. Die Vanilla-Körper, also die des Spiels, sind immer da.
 
 Styleweave enthält keinen Mod, keinen Körper und keine Spieldatei.
 
@@ -37,7 +37,7 @@ Das Windows-Programm ist nicht signiert: SmartScreen zeigt eventuell eine Warnun
 1. **Erster Start.** Prüfe die beiden Ordner, die Styleweave gefunden hat: deine Penumbra-Mods und das Spiel.
 2. **Öffne einen Mod.** Links zeigt Styleweave, was er enthält.
 3. **Hak die Völker, Gesichter oder Körper an**, die es auch bekommen sollen. Wer es schon hat, steht nicht in der Liste.
-4. **Sieh dir das Ergebnis an.** Links das Original, rechts die neue Version.
+4. **Sieh dir das Ergebnis an.** Links das Original, rechts die neue Version. Pass es bei Bedarf mit den Werkzeugen rechts an: Leg Ohren frei, oder verschieb, vergrößere, dreh und radiere Make-up und Tattoos.
 5. **Exportiere das Paket** und importiere es in Penumbra. Aktiviere es anstelle des ursprünglichen Mods. Gib einem Tattoo eine höhere Priorität als deinem Körper.
 
 ## Einstellungen
@@ -50,9 +50,9 @@ Alles lässt sich rückgängig machen, und deine Projekte werden von selbst gesp
 
 ## Körper für Tattoos
 
-- **Frauen**: Bibo+ und Körper mit derselben Haut (YAB+, Rue+, Tre+, LavaBod+…), Gen3 (Pythia, Tight & Firm…), Körper des Spiels.
-- **Männer**: TBSE, HR3, Körper des Spiels.
-- **Lalafell**: FluxHD, Otopop, Körper des Spiels.
+- **Frauen**: Bibo+ und Körper mit derselben Haut (YAB+, Rue+, Tre+, LavaBod+…), Gen3 (Pythia, Tight & Firm…), Vanilla-Körper.
+- **Männer**: TBSE, HR3, Vanilla-Körper.
+- **Lalafell**: FluxHD, Otopop, Vanilla-Körper.
 
 ## Grenzen
 

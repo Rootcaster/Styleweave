@@ -3,7 +3,7 @@ import json, os, re, struct, sys, tempfile, unittest, zipfile
 from pathlib import Path
 HOME = tempfile.TemporaryDirectory(); os.environ['STYLEWEAVE_HOME'] = HOME.name; sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np
-from styleweave import config, lamp, language, makeup, mod, skin, tex, textures, updates
+from styleweave import config, hair, lamp, language, makeup, mdl, mod, project, retouch, skin, tex, textures, updates
 D = Path(HOME.name); BASE = skin.BODIES['Bibo+'][3]
 
 
@@ -65,6 +65,43 @@ class Version(unittest.TestCase):
         for l in ('English', 'Français', 'Deutsch'): self.assertIn('\n- ', s.split(f'\n## {l}\n')[1].split('\n## ')[0], l)
         self.assertIn(f'version="{config.VERSION.replace("-", "~")}"', (d / 'packaging' / 'io.github.rootcaster.Styleweave.metainfo.xml').read_text(encoding='utf-8'))
         c = (d / 'CHANGELOG.md').read_text(encoding='utf-8'); self.assertEqual(re.findall(r'(?m)^## \[(\d[^]]*)\]', c)[0], config.VERSION); self.assertIn(f'\n[{config.VERSION}]: ', c)
+
+
+def piece(P, T, bones, W):
+    """A made-up mesh. W: weights, one column per name of bones."""
+    n = len(P); m = mdl.Mesh('/mt_c0801h0009_hir_a.mtrl', mdl.STD_DECL, mdl.STD_STRD, [bytes(n * s) for s in mdl.STD_STRD], n, T, bones, [(0, len(T), ['atr_top'])]); m.set(0, np.asarray(P, float)); m.set_weights(bones, np.asarray(W, float)); return m
+def band(at, radius, height, bones, w, tall=2, n=16):
+    """A tube around the line that goes up from at."""
+    a = np.arange(n) * 2 * np.pi / n; P = np.concatenate([np.c_[np.cos(a) * radius, np.full(n, height * k / (tall - 1)), np.sin(a) * radius] for k in range(tall)]) + at; i, j = np.arange(n), (np.arange(n) + 1) % n; T = np.concatenate([np.concatenate([np.c_[i, j, i + n], np.c_[j, j + n, i + n]]) + n * k for k in range(tall - 1)]); return P, T, np.tile(w, (len(P), 1))
+class Ears(unittest.TestCase):
+    """The ears of the Miqo'te leave with what was planted around them; the strands stay."""
+    BONES = ['j_kao', 'j_mimi_l']; AT = np.array([.06, 1.5, 0])
+    def join(self, *l):
+        n = np.cumsum([0] + [len(p) for p, _, _ in l]); return piece(np.concatenate([p for p, _, _ in l]), np.concatenate([t + k for (_, t, _), k in zip(l, n)]), self.BONES, np.concatenate([w for *_, w in l]))
+    def test_ears(self):
+        ear, tuft, sleeve, strand = band(self.AT, .01, .06, 0, (.2, .8), 4), band(self.AT + (.015, 0, 0), .002, .012, 0, (.7, .3)), band(self.AT, .02, .03, 0, (1, 0)), band(self.AT - (0, .3, 0), .004, .31, 0, (.8, .2), 8); m = self.join(ear, tuft, sleeve, strand)
+        self.assertEqual(int(hair.ears(m).sum()), len(ear[1])); r, = hair.without_ears([m]); self.assertEqual(len(r.tris), len(strand[1])); self.assertEqual(r.vc, len(strand[0])); self.assertNotIn('j_mimi_l', r.bones); np.testing.assert_allclose(r.weights().sum(1), 1, atol=.01)
+        self.assertEqual(hair.without_ears([self.join(ear)]), [])
+    def test_no_ears(self): m = self.join(band(self.AT, .02, .1, 0, (1, 0))); self.assertIs(hair.without_ears([m])[0], m)
+    def test_source(self):
+        """A version made without these ears comes first, except for the Miqo'te."""
+        p = project.Project.__new__(project.Project); p.edits, p.pos = [], 0; i = project.Item('hair', 'hair:9', ['0801', '1401'], [], 9); self.assertEqual([p.source(i, t) for t in ('1201', '0201', '0701')], ['1401', '1401', '0801']); p.edits, p.pos = [dict(plan={'hair:9': dict(no_ears=False)})], 1; self.assertEqual(p.source(i, '1201'), '0801')
+
+
+class Corrections(unittest.TestCase):
+    """Corrections made by hand: exact, the same on both sides when it is asked for, and without effect elsewhere."""
+    def setUp(self): a, b = (band((x, 1.5, 0), .004, .1, 0, (1, 0), 11) for x in (.06, -.06)); self.parts = [(p, t) for p, t, _ in (a, b)]; self.hair = retouch.Hair(self.parts, '0201')
+    def test_drag(self):
+        o = dict(tool='drag', at=[.06, 1.5, 0], r=.05, amount=[.01, 0, 0]); d = self.hair.replay([o])[0] - self.hair.P; n = len(self.parts[0][0]); self.assertGreater(d[:n, 0].max(), .009); self.assertEqual(np.abs(d[n:]).max(), 0); self.assertEqual(np.abs(d[self.hair.P[:, 1] > 1.551]).max(), 0)
+        d = self.hair.replay([{**o, 'mirror': True}])[0] - self.hair.P; self.assertAlmostEqual(d[:n, 0].max(), -d[n:, 0].min(), 6)
+    def test_strand(self): _, k = self.hair.replay([dict(tool='lock', at=[.06, 1.55, 0])]); self.assertEqual(int(k.sum()), len(self.parts[1][1]))
+    def test_order(self):
+        """Replayed after a JSON file, in the same order, they give the same hair."""
+        l = [dict(tool='move', amount=[0, 5, 0]), dict(tool='turn', amount=[0, 20, 0], at=[.06, 1.5, 0], r=.1, mirror=True), dict(tool='smooth', path=[[.06, 1.5, 0], [.06, 1.55, 0]], r=.02, amount=60)]; np.testing.assert_array_equal(self.hair.replay(l)[0], self.hair.replay(json.loads(json.dumps(l)))[0])
+    def test_drawing(self):
+        """On a flat skin, a spot goes where it is asked and the rest stays."""
+        g = np.linspace(0, 1, 33); u, v = (x.ravel() for x in np.meshgrid(g, g)); i = np.arange(32 * 33).reshape(32, 33)[:, :-1].ravel(); T = np.concatenate([np.c_[i, i + 33, i + 1], np.c_[i + 1, i + 33, i + 34]]); body = dict(P=np.c_[(u - .5) * .2, (.5 - v) * .2, u * 0], T=T, UV=np.c_[u, v], W=np.ones((len(u), 1)), bones=['j_kao']); own = np.full((128, 128, 4), 120, 'u1'); done = own.copy(); done[60:68, 60:68, :3] = (200, 10, 10)
+        r = retouch.redraw(done, own, retouch.slide(body, [dict(tool='move', at=[0, 0, 0], r=.05, amount=[20, 0, 0])], 128)); y, x = np.nonzero(r[..., 0] > 160); self.assertLess(abs(x.mean() - 63.5 - 12.8), 1.5); self.assertLess(abs(y.mean() - 63.5), 1); np.testing.assert_array_equal(r[:, :30], own[:, :30]); self.assertIs(retouch.redraw(done, own, retouch.slide(body, [], 128)), done)
 
 
 if __name__ == '__main__': unittest.main()

@@ -2,7 +2,7 @@
 from functools import lru_cache
 import numpy as np
 from PIL import Image
-from . import geo, hair, makeup, mdl, mod, races, skin, sqpack, textures
+from . import geo, hair, makeup, mdl, mod, races, retouch, skin, sqpack, textures
 from .renderer import RenderItem
 DUMMY = 186, 176, 168; CLOTH = .30, .32, .36; IRIS = .24, .38, .46; HAIR = 128, 92, 66; SIDE = 1024
 _flat = lambda n=4: np.full((n, n, 4), (128, 128, 200, 255), 'u1')
@@ -46,21 +46,46 @@ def _strands(read, mat):
     n = _picture(np.asarray(textures.decode(n, SIDE))); a = np.empty_like(n); a[..., :3] = HAIR; light = .8 + .4 * (n[..., 1:2] / 255.); a[..., :3] = np.clip(a[..., :3] * light, 0, 255); a[..., 3] = n[..., 3]; relief = np.full_like(n, 128); relief[..., :2] = n[..., :2]; relief[..., 2] = 120; return textures.Texture(a, relief, False, False)
 
 
-def hairstyle(m, h, file, a, b, length=None):
-    """Hairstyle h of race a on race b (a: as the mod made it). m: the mod."""
-    raw, wanted = (m.read(file), []) if a == b else hair.convert(m.read(file), a, b, h, None, length)[:2]; back = {new: old for new, old in wanted}; first = {}
-    for _, _, k, n in m.files(): first.setdefault(k, n)
-    def read(p): p = p.lower(); p = back.get(p, p); return m.read(first[p]) if p in first else sqpack.read(p)
-    items = head(b, races.face_numbers(b)[0])
-    for x in mdl.read(raw)[0]:
-        if x.vc: t = _strands(read, x.mat); items.append(_item(x, tuple(c / 255 for c in HAIR), t))
-    c, s = _head_size(b); return _placed(items, c - [0, .28 * s, 0], s * 1.8)
+def place(kind, t):
+    """(point in the middle, height) of the preview of this target: a point of the view times the height, plus the middle, is a point of the head or of the dummy."""
+    if kind == 'tattoo': high = _high(skin.dummy_of(*t)); return np.array([0, high * .5, 0]), high * 1.12
+    c, s = _head_size(t if kind == 'hair' else t[0]); return (c - [0, .28 * s, 0], s * 1.8) if kind == 'hair' else (c, s * 1.3)
+@lru_cache(None)
+def _high(race): return max(m.P[:, 1].max() for m in skin.figure(race)[0])
+@lru_cache(None)
+def _below(race): return [_item(m, tuple(x / 255 for x in DUMMY)) for m in skin.figure(race)[0]] + [_item(m, CLOTH) for m in skin.figure(race)[1]]
+def _named(items, name):
+    for i in items: i.name = name
+    return items
+
+
+class Hairstyle:
+    """Hairstyle h of race a on race b (a: as the mod made it), above a plain dummy. m: the mod."""
+    def __init__(self, m, h, file, a, b, length=None, no_ears=True):
+        first = {}
+        for _, _, k, n in m.files(): first.setdefault(k, n)
+        raw, wanted = (m.read(file), []) if a == b else hair.convert(m.read(file), a, b, h, None, length, no_ears, first)[:2]; back = {new: old for new, old in wanted}
+        def read(p): p = p.lower(); p = back.get(p, p); return m.read(first[p]) if p in first else sqpack.read(p)
+        self.b = b; self.meshes = [x for x in mdl.read(raw)[0] if x.vc]; self.textures = [_strands(read, x.mat) for x in self.meshes]; self.cloth = None
+    def corrected(self, ops):
+        """(points, triangles that remain), all meshes together."""
+        if self.cloth is None: self.cloth = retouch.Hair([(x.P, x.tris) for x in self.meshes], self.b, np.concatenate([retouch._ear_points(x) if self.b in hair.CATS else np.zeros(x.vc, bool) for x in self.meshes]) if self.meshes else None); self.welds = [geo.weld_vertices(x.P) for x in self.meshes]
+        return self.cloth.replay(ops)
+    def strands(self, P, kept):
+        """What is drawn of the hair."""
+        c, s = place('hair', self.b); return _named([RenderItem((Q - c) / s, x.tris[k], geo.normals_of(Q, x.tris, w), tuple(v / 255 for v in HAIR), UV=np.mod(x.UV, 1.0000001) if t else None, texture=t) for x, t, w, (Q, k) in zip(self.meshes, self.textures, self.welds, self.cloth.parts(P, kept))], 'hair')
+    def items(self, ops=()):
+        self.state = P, kept = self.corrected(ops); below = [RenderItem(i.P, i.T, i.N, i.colour) for i in _below(self.b)]; return _named(_placed(head(self.b, races.face_numbers(self.b)[0]) + below, *place('hair', self.b)), 'skin') + self.strands(P, kept)
 
 
 # ---------- makeup
-def face(m, file, a, b, whole=False, strength=1., side=1):
+class Face:
     """Makeup of face a = (race, number) on face b."""
-    new = m.face(file, *a, 'base', side, 2048); new = np.asarray(textures.decode(new, 2048)) if isinstance(new, bytes) else new; base = new if a == b else makeup.convert(new, *a, *b, 'base', whole, strength); c, s = _head_size(b[0]); return _placed(head(*b, base), c, s * 1.3)
+    def __init__(self, m, file, a, b, whole=False, strength=1., side=1): new = m.face(file, *a, 'base', side, 2048); new = np.asarray(textures.decode(new, 2048)) if isinstance(new, bytes) else new; self.b = b; self.done = new if a == b else makeup.convert(new, *a, *b, 'base', whole, strength)
+    def items(self, ops=()):
+        moved = retouch.slide(retouch.face(*self.b), ops); base = self.done if moved is None else retouch.redraw(self.done, np.asarray(_bare(*self.b)), moved); l = _placed(head(*self.b, base), *place('makeup', self.b))
+        for i in l: i.name = 'skin' if i.texture is None else 'drawing'
+        return l
 
 
 # ---------- tattoo
@@ -69,12 +94,18 @@ def _dummy(race, drawn):
     flesh, clothes = skin.figure(race); q = skin.mannequin(race); P = q['P']; t = _opaque(drawn); items = [RenderItem(P, q['T'], geo.normals_of(P, q['T'], geo.weld_vertices(P)), (1, 1, 1), UV=q['UV'], texture=t)] + [_item(m, CLOTH) for m in clothes]; high = max(m.P[:, 1].max() for m in flesh); return _placed(items, np.array([0, high * .5, 0]), high * 1.12)
 
 
-def tattoo(m, file, a, b, bodies, whole=False, strength=1., side=1):
+class Tattoo:
     """Tattoo of skin a = (body, who) as it is on skin b. What is shown went through the texture that the pack will contain. The skin itself stays plain."""
-    new = _picture(np.asarray(textures.decode(m.read(file)))); race = RACE[b]; plain = np.full((1024, 1024, 4), (*DUMMY, 255), 'u1')
-    old, only = bare(bodies, a, new)
-    if a != b: own = _bares(bodies, *b)[0]; new = skin.convert(new, old, own, bodies.plan(a[0], b[0], side), 'base', whole, strength, None if whole else only); old, only = (own, None) if not whole else bare(bodies, b, new)
-    return _dummy(race, skin.convert(new, old, plain, bodies.plan(b[0], '@' + race), 'base', only=only))
+    def __init__(self, m, file, a, b, bodies, whole=False, strength=1., side=1):
+        new = _picture(np.asarray(textures.decode(m.read(file)))); self.b, self.side, self.bodies, self.race = b, side, bodies, skin.dummy_of(*b); old, only = bare(bodies, a, new)
+        if a != b: self.own = own = _bares(bodies, *b)[0]; new = skin.convert(new, old, own, bodies.plan(a[0], b[0], side), 'base', whole, strength, None if whole else only); old, only = (own, None) if not whole else bare(bodies, b, new)
+        self.done, self.old, self.only = new, old, only
+    def items(self, ops=()):
+        new = self.done
+        if ops: new = retouch.redraw(new, self.own, retouch.slide(retouch.on_dummy(self.bodies, *self.b, self.race), ops, side=self.side))
+        l = _dummy(self.race, skin.convert(new, self.old, np.full((1024, 1024, 4), (*DUMMY, 255), 'u1'), self.bodies.plan(self.b[0], '@' + self.race), 'base', only=self.only))
+        for n, i in enumerate(l): i.name = 'skin' if n else 'drawing'
+        return l
 def _bares(bodies, name, who):
     """Known skins of a body, at the size of the previews."""
     kept = bodies.__dict__.setdefault('small', {})
@@ -83,8 +114,3 @@ def _bares(bodies, name, who):
 def bare(bodies, a, new):
     """The known skin on which this texture was drawn, or a plain one, and where something may be drawn."""
     l = _bares(bodies, *a); return skin.base_of(new, l, 'base') if l else (np.broadcast_to(np.median(new[::8, ::8].reshape(-1, 4), 0), new.shape).astype('u1'), None)
-
-
-# Race whose dummy stands for a skin.
-_WHO = {('w', skin.WOMEN[0]): '0201', ('w', 'Highlander'): '0401', ('w', 'Raen'): '1401', ('w', 'Xaela'): '1401', ('w', 'Hrothgar'): '1601', ('w', 'Viera'): '1801', ('m', skin.MEN[0]): '0101', ('m', 'Highlander'): '0301', ('m', 'Raen'): '1301', ('m', 'Xaela'): '1301', ('m', 'Viera'): '1701', ('m', 'Roegadyn'): '0901', ('m', 'Hrothgar'): '1501'}
-RACE = {(n, w): r if 'Lalafell' in l else _WHO['w' if races.woman(r) else 'm', w] for n, (r, _, _, l) in skin.BODIES.items() for w in l}

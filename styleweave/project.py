@@ -55,7 +55,7 @@ class Project:
     def item(self, key): return next(i for i in self.items if i.key == key)
 
     # ----- plan: {key: {'to': [targets], 'from': source or None, settings}}
-    USUAL = dict(hair=dict(number=None, length=1.), makeup=dict(strength=1., whole=False, side=1), tattoo=dict(strength=1., whole=False, side=1))
+    USUAL = dict(hair=dict(number=None, length=1., no_ears=True, edits={}), makeup=dict(strength=1., whole=False, side=1, edits={}), tattoo=dict(strength=1., whole=False, side=1, edits={}))
     @property
     def plan(self): return self.edits[self.pos - 1]['plan'] if self.pos else {}
     def of(self, item): return {'to': [], 'from': None, **self.USUAL[item.kind], **self.plan.get(item.key, {})}
@@ -78,7 +78,7 @@ class Project:
         if target in item.sources: return target
         if item.kind == 'makeup': return mod.nearest_face(item.sources, target)
         if item.kind == 'tattoo': return mod.nearest_skin(item.sources, target)
-        return min(item.sources, key=lambda r: (races.woman(r) != races.woman(target), races.FAMILY(r) != races.FAMILY(target), r))
+        return min(item.sources, key=lambda r: (races.woman(r) != races.woman(target), target not in hair.CATS and (r in hair.CATS) == self.of(item)['no_ears'], races.FAMILY(r) != races.FAMILY(target), r))
     def versions(self, item, source):
         """[(name of the option, file)] of a source."""
         r = []; seen = set()
@@ -116,20 +116,21 @@ class Project:
             if hasattr(say, 'fraction'): say.fraction = min(n / total, .98)
         for i in self.items:
             o = self.of(i); to = [t for t in i.every() if t in o['to']]; groups = {}
+            fixes = {t: o['edits'][k] for t in to if (k := t if isinstance(t, str) else json.dumps(t, ensure_ascii=False)) in o['edits']}
             for t in to: groups.setdefault(self.source(i, t), []).append(t)
             if i.kind == 'hair':
                 h = i.number
                 if o['number'] and o['number'] != h: mod.renumber(m, h, o['number']); h = o['number']
                 for a, l in groups.items():
-                    still = [t for t, x in mod.add_races(m, h, a, l, o['length'], step).items() if 'still' in x]
+                    still = [t for t, x in mod.add_races(m, h, a, l, o['length'], step, o['no_ears'], fixes).items() if 'still' in x]
                     if still: self.notes.append(txt('{item}: some strands will not move on their own for {races}, which do not have their bones in the game.', item=i.title(), races=', '.join(txt(races.RACES[t]) for t in still)))
             elif i.kind == 'makeup':
-                for a, l in groups.items(): mod.add_faces(m, l, a, o['whole'], o['strength'], o['side'], step)
+                for a, l in groups.items(): mod.add_faces(m, l, a, o['whole'], o['strength'], o['side'], step, fixes)
             else:
                 for a, l in groups.items():
-                    empty = [t for t, x in mod.add_skins(m, l, bodies(), a, o['whole'], o['strength'], o['side'], step).items() if not x]
+                    empty = [t for t, x in mod.add_skins(m, l, bodies(), a, o['whole'], o['strength'], o['side'], step, fixes).items() if not x]
                     if empty: self.notes.append(txt('Nothing could be converted for: {items_list}', items_list=', '.join(i.name(t) for t in empty)))
-                if any(skin.mirror(t[0]) for t in to): self.notes.append(txt('The skin of the game is the same on both sides: a tattoo made for one side appears on both.'))
+                if any(skin.mirror(t[0]) for t in to): self.notes.append(txt('The Vanilla skin is the same on both sides: a tattoo made for one side appears on both.'))
         say(txt('Writing the pack…')); r = m.write(dest, f'{m.title} (Styleweave)', f'Styleweave {config.VERSION}'); self.exports.append(str(Path(r).absolute())); return r
 
 
