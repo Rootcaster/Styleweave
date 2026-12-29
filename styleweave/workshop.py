@@ -81,6 +81,20 @@ class Workshop:
             if self.shared_sides(): self.tools.addWidget(label('Both sides share the same picture: they change together.', 's'))
             else: box('Do the same on the other side', 'mirror', False)
         self._radius()
+        for prior in reversed(self.fixes()):
+            if prior.get('tool') != o or 'amount' not in prior:
+                continue
+            amount = prior['amount']
+            values = amount if isinstance(amount, list) else [amount]
+            keys = range(3) if len(values) == 3 else ['v']
+            if len(values) == len(keys) and all(k in self.inputs for k in keys):
+                def recall():
+                    for k, value in zip(keys, values):
+                        self.inputs[k].setValue(value)
+                self.tools.addWidget(label(' · '.join(f'{value:g}' for value in values), 's'))
+                self.tools.addWidget(make_button('Reuse values', recall))
+                self.tools.addWidget(label('Apply adds a new correction.', 's'))
+            break
         if o not in ('drag', 'lock', *retouch.RUBBED): self.tools.addLayout(row(make_button('Cancel', lambda: self.pick(None)), make_button('Apply', self.apply, True)))
         self.tools.addStretch(1)
         if o in ('ears', 'skull'): self.wait.start()       # their effect is seen at once

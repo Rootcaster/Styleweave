@@ -1,5 +1,11 @@
 """Translations: English text -> (French, German). Checked by check_texts.py."""
 TEXTS = {
+    'Apply adds a new correction.': ('Appliquer ajoute une retouche à la précédente.', 'Anwenden fügt eine Korrektur hinzu.'),
+    'Reuse values': ('Reprendre les valeurs', 'Werte übernehmen'),
+    'Undone: {change}': ('Annulé · {change}', 'Rückgängig · {change}'),
+    'Restored: {change}': ('Rétabli · {change}', 'Wiederhergestellt · {change}'),
+    'History': ('Historique', 'Verlauf'),
+    'Starting point': ('Point de départ', 'Ausgangspunkt'),
     'The game folder is not the right one. Choose the folder that contains “game” and “boot”.': ('Ce n’est pas le bon dossier du jeu. Choisis celui qui contient « game » et « boot ».', 'Das ist nicht der richtige Spielordner. Wähle den Ordner, der „game“ und „boot“ enthält.'),
     'Your Penumbra mod folder was not found. Choose it in the settings.': ('Ton dossier de mods Penumbra est introuvable. Choisis-le dans les réglages.', 'Dein Penumbra-Mod-Ordner wurde nicht gefunden. Wähle ihn in den Einstellungen.'),
     'Time left ≈ {left}    ·    Estimated finish {end}': ('Temps restant ≈ {left}    ·    Fin estimée à {end}', 'Verbleibend ≈ {left}    ·    Ende ca. {end}'),

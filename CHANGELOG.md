@@ -15,6 +15,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - A body below the head in the preview of the hairstyles.
 - “Remove the Miqo’te ears”, checked by default: the ears, which are part of the hairstyles of the Miqo’te, do not go to the other races.
 - Ears of the game for the Miqo’te who receive a hairstyle made for another race.
+- History, on the left of the workshop: click a step to go back to it, or to restore it.
+- “Reuse values”: a tool can start from the values of its last correction.
 
 ### Changed
 

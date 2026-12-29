@@ -61,6 +61,12 @@ class MainWindow(Workshop, FromMod, Window):
         self.below = page(column(row(self.t_targets, label('Check what you want. Click a name to see it.', 's', False), None, self.l_count, make_button('Check all', lambda: self.check_all(True)), make_button('Uncheck all', lambda: self.check_all(False))), wide, margin=12)); self.below.setObjectName('card'); self.settings = QVBoxLayout(); self.settings.setSpacing(6); self.options.layout().insertLayout(2, self.settings); self._build_tools()
         self.b_undo, self.b_redo = make_button('Undo', self.undo), make_button('Redo', self.redo); self.project_name = label('', 'eyebrow', False); self.project_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred); self.b_export = make_button(txt('Export PMP'), self.export_pack, True)
         self.footer = page(row(make_button(own.SAY['home'], self.leave), self.b_undo, self.b_redo, self.project_name, make_button('Help', self.help_text), self.b_export)); self.footer.layout().setStretch(3, 1); self.footer.layout().setContentsMargins(0, 0, 0, 0)
+        self.timeline = QListWidget()
+        self.timeline.setAccessibleName(txt('History'))
+        self.timeline.setMaximumHeight(158)
+        self.timeline.itemClicked.connect(self.restore_step)
+        self.options.layout().addWidget(label('History', 'q'))
+        self.options.layout().addWidget(self.timeline)
         split = QSplitter(Qt.Horizontal); split.setChildrenCollapsible(False); [split.addWidget(x) for x in (self.options, stage, self.bench)]; split.setStretchFactor(1, 1); split.setSizes([290, 680, 360])
         self.l_unsaved = label('', 'warn'); self.unsaved_bar = page(row(self.l_unsaved, make_button('Save again', self.save_project))); self.unsaved_bar.layout().setStretch(0, 1); self.unsaved_bar.layout().setContentsMargins(0, 0, 0, 0); self.unsaved_bar.hide()
         w.setLayout(column(self.footer, self.unsaved_bar, split, self.below, self.l_info, margin=14, gap=10)); w.layout().setStretch(2, 1)
@@ -68,11 +74,12 @@ class MainWindow(Workshop, FromMod, Window):
     def to_rest(self): pass
     def forget_moves(self): pass
     def follow_skin(self): pass
-    def set_busy(self, v): self.busy = v; self.toolbar.setVisible(v); self.footer.setEnabled(not v)
+    def set_busy(self, v): self.busy = v; self.timeline.setEnabled(not v); self.toolbar.setVisible(v); self.footer.setEnabled(not v)
     def say(self, t): self.l_info.setText(t); self.l_info.setVisible(bool(t))
     def turn(self, a): self.cam.yaw, self.cam.pitch, self.cam.cam_height = a, 0., 1.; self.cam.centre = np.zeros(3); self.cam.whole = .8; self.v1.update(); self.v2.update()
 
     def show_outfit(self, p, message=None):
+        self.displayed_steps = None
         self.p = p; self.item = self.target = self.wanted = self.tool = self.trial = self.spot = self.shape_shown = None; self.shown = {}; self.shapes = {}; self.setWindowTitle(NAME + ' · ' + p.pack.title); self.project_name.setText(self.fontMetrics().elidedText(p.pack.title, Qt.ElideRight, 330)); self.project_name.setToolTip(p.pack.title); [v.display([], []) for v in (self.v1, self.v2)]; self.turn(0); self.go_to(self.p_outfit)
         self.contents.blockSignals(True); self.contents.clear(); [self.contents.addItem(i.title()) for i in p.items]; self.contents.setCurrentRow(0); self.contents.blockSignals(False); notes = []
         if p.missing: notes.append(txt('This mod also has a tattoo for a body that is not in your Penumbra folder: {bodies}.', bodies=', '.join(p.missing)))
@@ -87,9 +94,10 @@ class MainWindow(Workshop, FromMod, Window):
         p, i = self.p, self.item; o = p.of(i); chosen = set(o['to']); self.filling = True; at = self.target; names = [i.name(s) for s in i.sources]; self.l_made.setText('\n'.join(names[:18]) + ('\n…' if len(names) > 18 else '')); self.t_targets.setText(txt('Give this hairstyle to') if i.kind == 'hair' else txt('Give this makeup to') if i.kind == 'makeup' else txt('Give this tattoo to')); self.choices.fill(i.targets, chosen, at)
         self.fill_settings(o); self.filling = False; self.count(); self.show_tools()
     def count(self):
+        self.update_history()
         n = len(self.p.of(self.item)['to']); self.l_count.setText(txt('{n} chosen', n=n)); self.b_undo.setEnabled(self.p.pos > 0); self.b_redo.setEnabled(self.p.pos < len(self.p.edits)); self.b_export.setEnabled(bool(self.p.changes()))
         for k, i in enumerate(self.p.items): m = len(self.p.of(i)['to']); self.contents.item(k).setText(i.title() + (f'   ·   {m}' if m else ''))
-    def record(self, what, **new): self.p.record(what, self.item, **new); self.count(); self.save_project()
+    def record(self, what, **new): self.p.record(what, self.item, **new); self.displayed_steps = None; self.count(); self.save_project()
     def checked(self):
         """After a box was clicked: a group changes several lines, recorded once."""
         if self.filling or not self.p or not self.item: return
@@ -171,9 +179,59 @@ class MainWindow(Workshop, FromMod, Window):
     def redo(self): self._step(self.p and self.p.redo)
     def _step(self, f):
         if not self.p or self.pages.currentWidget() is not self.p_outfit or not f(): return
+        op = self.p.edits[self.p.pos if f == self.p.undo else self.p.pos - 1]
+        self.say(txt('Undone: {change}', change=tools.describe(op)) if f == self.p.undo else txt('Restored: {change}', change=tools.describe(op)))
+        self.show_history_state()
+
+    def update_history(self):
+        p = self.p
+        names = {part.key: part.title() for part in p.items}
+        self.timeline.setEnabled(not self.busy)
+        state = id(p), p.pos, len(p.edits), id(p.edits), tuple(names.items())
+        if getattr(self, 'displayed_steps', None) == state:
+            return
+        self.displayed_steps = state
+        self.timeline.clear()
+        self.timeline.addItem(txt('Starting point'))
+        for index, op in enumerate(p.edits, 1):
+            title = tools.describe(op)
+            item_name = names.get(op['item'])
+            if item_name:
+                title += ' · ' + item_name
+            item = QListWidgetItem(f'{index}. {title}', self.timeline)
+            item.setToolTip(title)
+            if index > p.pos:
+                item.setForeground(self.palette().color(QPalette.Disabled, QPalette.Text))
+        self.timeline.setCurrentRow(p.pos)
+        self.b_undo.setToolTip(self.timeline.item(p.pos).text() if p.pos else '')
+        following = self.timeline.item(p.pos + 1)
+        self.b_redo.setToolTip(following.text() if following else '')
+
+    def restore_step(self, item):
+        if self.busy or not self.p: return
+        target = self.timeline.row(item)
+        self.seek_history(target)
+
+    def seek_history(self, target):
+        if self.busy or target < 0 or target == self.p.pos:
+            self.timeline.setCurrentRow(self.p.pos)
+            return
+        step = self.p.undo if target < self.p.pos else self.p.redo
+        while self.p.pos != target and step():
+            pass
+        self.show_history_state()
+
+    def show_history_state(self):
         e = self.p.edits[min(self.p.pos, len(self.p.edits) - 1)]; k = next((k for k, i in enumerate(self.p.items) if i.key == e['item']), 0)
-        if self.p.items[k] is not self.item: self.contents.setCurrentRow(k)
-        self.fill(); self.show_target(); self.save_project()
+        self.wait.stop()
+        self.trial = None
+        if self.p.items[k] is not self.item:
+            self.contents.setCurrentRow(k)
+            self.save_project()
+            return
+        self.fill()
+        self.show_target()
+        self.save_project()
     def leave(self):
         if not self.save_or_leave(True): return
         self.wanted = None; self.sections.button(0).setChecked(True); self.library.setCurrentIndex(0); self.show_home()

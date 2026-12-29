@@ -11,6 +11,8 @@
 - **Miqo’te** who receive a hairstyle made for another race now have ears.
 - **Fixed**: the “Taken from” list was ignored. It now changes the preview and the pack, for hairstyles and makeup.
 - When a mod has several versions of a hairstyle, the closest one is now a version made without these ears.
+- **History**: on the left, click a step to go back to it, or to restore it.
+- **Reuse values**: a tool can start from the values of its last correction.
 
 ## Français
 
@@ -23,6 +25,8 @@
 - **Les miqo’tes** qui reçoivent une coiffure faite pour une autre race ont maintenant leurs oreilles.
 - **Corrigé** : la liste « Repris de » était ignorée. Elle change maintenant l’aperçu et le pack, pour les coiffures et le maquillage.
 - Quand un mod contient plusieurs versions d’une coiffure, « Le plus proche » choisit d’abord une version sans ces oreilles.
+- **Historique** : à gauche, clique sur une étape pour y revenir ou la rétablir.
+- **Reprendre les valeurs** : un outil peut repartir des valeurs de sa dernière retouche.
 
 ## Deutsch
 
@@ -35,6 +39,8 @@
 - **Miqo’te**, die eine Frisur eines anderen Volkes bekommen, haben jetzt ihre Ohren.
 - **Behoben**: Die Liste „Übernommen von“ wurde ignoriert. Sie ändert jetzt Vorschau und Paket, bei Frisuren und Make-up.
 - Enthält ein Mod mehrere Versionen einer Frisur, nimmt „Dem ähnlichsten“ zuerst eine ohne diese Ohren.
+- **Verlauf**: Klicke links auf einen Schritt, um dorthin zurückzukehren oder ihn wiederherzustellen.
+- **Werte übernehmen**: Ein Werkzeug kann mit den Werten seiner letzten Korrektur beginnen.
 
 ## Download · Téléchargement
 

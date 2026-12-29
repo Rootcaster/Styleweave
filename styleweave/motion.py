@@ -1,7 +1,7 @@
 """Animations of the game, read from the installation of the user and played on an outfit. Nothing of the game is shipped with the program.
 
 A .pap holds Havok animations: for every frame, the place of each bone relative to its parent. Points follow their bones as in the game, with the weights of the model. What the game computes on top (cloth, hair and breast physics) is not reproduced."""
-import re, struct
+import re, struct, threading
 import numpy as np
 from . import hktag, sqpack
 RATE = 30.       # frames per second
@@ -94,6 +94,7 @@ class Skeleton:
         b = sqpack.read(f'chara/human/{race}/skeleton/base/b0001/skl_{race}b0001.sklb')
         if b is None: raise FileNotFoundError(race)
         s = hktag.parse(b[struct.unpack_from('<I', b, 12)[0] if b[4:8] != b'0021' else struct.unpack_from('<H', b, 10)[0]:]).find('hkaSkeleton')[0]; r = np.array(s['referencePose'], float)
+        self.clip_lock = threading.Lock()
         self.race = race; self.names = [x['name'] for x in s['bones']]; self.index = {n: i for i, n in enumerate(self.names)}; self.parents = list(s['parentIndices']); self.T, self.R, self.S = r[:, :3], r[:, 4:8], r[:, 8:11]; self.rest = self.world(self.T[None], self.R[None], self.S[None])[0]; self.back = np.linalg.inv(self.rest); self.clips = {}
     def world(self, T, R, S):
         """Place of every bone in the model, as Havok does it: the size of a bone is passed on to its children, but does not move them."""
@@ -108,6 +109,10 @@ class Skeleton:
         return (W @ self.back)[..., :3, :].astype('f4'), rate, away.astype('f4')
 
     def play(self, name, animation):
+        with self.clip_lock:
+            return self._load_clip(name, animation)
+
+    def _load_clip(self, name, animation):
         """(where every bone takes the points of the model, for each frame: frames x bones x 3 x 4; frames per second; move that keeps the body in the picture). Kept: the next time is immediate."""
         if (name, animation) not in self.clips:
             race = next((r for r in (self.race, *(['c1101'] if self.race[1:3] in ('11', '12') else ['c0101'] if int(self.race[1:3]) % 2 else ['c0201', 'c0101'])) if (raw := _file(r, name))), None)       # as in the game: a race without an animation of its own borrows it from the Hyur women, then from the men; the Lalafell women from the men
