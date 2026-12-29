@@ -53,7 +53,7 @@ class Movement:
 
     def choose_move(self):
         self.phase = 0.
-        if self.c_move.currentData() is None: self.to_rest(); self.s_move.setValue(0); self.p and hasattr(self, 'X') and (self.draw(), self.mode(keep=True)); return
+        if self.c_move.currentData() is None: self.show_rest(); self.s_move.setValue(0); self.p and hasattr(self, 'X') and self.mode(keep=True); return
         self.start_moving()
     def play_or_pause(self):
         if self.moving is None: return self.start_moving()
@@ -63,6 +63,9 @@ class Movement:
         was = self.moving is not None; self.awaiting = False; self.moving = None; self.seen_at = None; self.clock.stop(); self._show_controls()
         if was and self.sel and hasattr(self, 'X') and self.v2.point is not None: self.v2.point = np.array(self.X[self.sel[0]][self.sel[1]])
         if was and self.l_info.text() == txt(ADVICE): self.l_info.setText(self.said)       # what the page said before the animation
+    def show_rest(self):
+        """Back to rest, on the screen too: otherwise the outfit and its skin would stay in the last pose until the next change."""
+        self.to_rest(); self.p and hasattr(self, 'X') and self.draw()
     def forget_moves(self):
         self.binding_base = self.ready = self.not_carried = None
         self.resume_paused = self.resume = self.exact = self.rough = False
@@ -178,7 +181,7 @@ class Movement:
             if self.move_job is not t: return
             if not same() or self.closing: return ended()
             self.not_carried = X
-            if self.awaiting: self.awaiting = False; self.l_info.setText(self.said); self.c_move.setCurrentIndex(0); self.to_rest(); self.show_error(m, d)
+            if self.awaiting: self.awaiting = False; self.l_info.setText(self.said); self.c_move.setCurrentIndex(0); self.show_rest(); self.show_error(m, d)
             ended()
         t.completed.connect(ended); t.stopped.connect(ended); t.failed.connect(failed); self._guard = getattr(self, '_guard', [])[-6:] + [t]; t.start(QThread.LowPriority)
     def stop_moves(self):
@@ -218,7 +221,7 @@ class Movement:
         def completed(r):
             self.l_info.setText(self.said)
             if self.c_move.currentData() == move: self.start_moving()
-        def failed(m, d): self.l_info.setText(self.said); self.c_move.setCurrentIndex(0); self.to_rest(); self.show_error(m, d)
+        def failed(m, d): self.l_info.setText(self.said); self.c_move.setCurrentIndex(0); self.show_rest(); self.show_error(m, d)
         self.l_info.setText(txt('Preparing the animation…')); self.run_job(prepare, completed, failed=failed)
 
     def _followers(self, p, f, X, races, quick):
@@ -246,6 +249,7 @@ class Movement:
         return r, ids
     def draw_moving(self):
         for v, left in ((self.v1, True), (self.v2, False)): v.display(*self.moving_items(left))
+        self.rest_normals = [o.N for o in self.v2.render_items]       # the views replace them at each picture
         self._show_moment()
     def _show_moment(self):
         for v, clip, ties in zip((self.v1, self.v2), self.moving, self.ready[3]):
@@ -253,11 +257,11 @@ class Movement:
             if v is self.v2 and self.tmp is not None:
                 from copy import copy
                 ties = ties.copy()
-                for item, key in zip(v.render_items, v.used_texts):
+                for item, key, N in zip(v.render_items, v.used_texts, self.rest_normals):
                     if key in self.tmp and ties[key] is not None:
                         tie = copy(ties[key])
                         tie.P = np.c_[self.tmp[key], np.ones(len(self.tmp[key]))].astype('f4')
-                        tie.N = item.N
+                        tie.N = N
                         ties[key] = tie
             M, _, away = clip; m = M[int(round(self.phase * (len(M) - 1)))].copy(); m[..., 3] += away; v.move([None if o.alpha <= 0 or ties[i] is None else ties[i].at(m) for o, i in zip(v.render_items, v.used_texts)])
         if self.sel:
@@ -266,7 +270,7 @@ class Movement:
         self.s_move.blockSignals(True); self.s_move.setValue(round(self.phase * 1000)); self.s_move.blockSignals(False)
     def _next_picture(self):
         if self.moving is None or self.seen_at is None: return
-        if self.pages.currentWidget() is not self.p_outfit: return self.to_rest()
+        if self.pages.currentWidget() is not self.p_outfit: return self.show_rest()
         now = time.monotonic(); M, rate, _ = self.moving[1]; self.phase = (self.phase + min(now - self.seen_at, .2) * rate / max(len(M) - 1, 1)) % 1.; self.seen_at = now
         if self.isVisible() and not self.isMinimized(): self._show_moment()
         self.clock.start(max(8, 33 - round((time.monotonic() - now) * 1000)))
@@ -278,3 +282,8 @@ class Movement:
         """The clicked point, on the outfit at rest."""
         if self.moving is None: return P
         q = self.ready[3][1].get(id); return P if q is None else np.array(q.P[v, :3], float)
+    def drag_at_rest(self, id, v, dep):
+        """A move seen on the screen, as it has to be made on the outfit at rest: the bones turn it back into what was seen."""
+        q = self.ready[3][1].get(id) if self.moving is not None else None
+        if q is None: return dep
+        M = self.moving[1][0]; return np.linalg.pinv(np.einsum('b,bij->ij', q.W[v], M[int(round(self.phase * (len(M) - 1)))][q.bones, :, :3]).astype(float)) @ dep

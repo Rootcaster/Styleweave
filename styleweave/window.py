@@ -16,7 +16,9 @@ class Window(Movement, QMainWindow):
         for k, f in ((QKeySequence.Undo, self.undo), (QKeySequence.Redo, self.redo)): QShortcut(k, self, f)
         self.show_home() if bodies.ready() else self.go_to(self.p_setup)
     def _page(self, f): w = QWidget(); self.pages.addWidget(w); f(w); return w
-    def go_to(self, w): self.pages.setCurrentWidget(w)
+    def go_to(self, w):
+        self.pages.setCurrentWidget(w)
+        if w is getattr(self, 'p_outfit', None): self.follow_skin(); self.follow_moves()       # they stop on the other pages: without this, the skin of an earlier correction would stay
 
     # ----- filled by each program
     def start(self): pass       # before the pages are built
@@ -725,7 +727,7 @@ class Window(Movement, QMainWindow):
         back = self.tool == 'restore_brush'
         if self.busy or self.tool not in ('smooth_brush', 'restore_brush') or 'r' not in self.inputs: self.stroke = None; return
         if not is_last:
-            id, v, P = spot; p = self.p.T.component(id); X = self.X[id]; r = self.inputs['r'].value() / 100
+            id, v, P = spot; P = self.at_rest(id, v, P); p = self.p.T.component(id); X = self.X[id]; r = self.inputs['r'].value() / 100
             if self.stroke is None: self.stop_skin(); self.stroke = dict(id=id, vertex=v, last=P, left=np.ones(len(X)), rounds=tools.rub_rounds(p, X, r), seams=tools.seam_points(self.p.T, id), limit=round(.15 * r, 5), home=self.p.state(self.shape_name(), 0)[id] if back else None); amount = 1.
             else: amount = float(np.linalg.norm(P - self.stroke['last'])) / (.5 * r)
             s = self.stroke
@@ -749,7 +751,8 @@ class Window(Movement, QMainWindow):
         w = np.where(s['weight'] > .97, 1., np.round(s['weight'], 3)); k = np.flatnonzero(w > .005); return dict(tool='restore_brush', ids=[s['id']], where_at=k.tolist(), weight=w[k].tolist())
     def drag_fabric(self, grabbing, dep, is_last):
         if self.busy or 'r' not in self.inputs: return
-        self.stop_skin(); id, v, P = grabbing; r = self.inputs['r'].value() / 100; X = self.X[id]; dep = np.asarray(dep); ds = np.zeros_like(X)
+        if self.moving is not None and self.seen_at is not None: self.play_or_pause()       # the pose waits for the mouse
+        self.stop_skin(); id, v, P = grabbing; P = self.at_rest(id, v, P); r = self.inputs['r'].value() / 100; X = self.X[id]; dep = self.drag_at_rest(id, v, np.asarray(dep)); ds = np.zeros_like(X)
         for m in ([1, -1] if self.inputs['mirror'].isChecked() else [1]): u = np.clip(np.linalg.norm(X - P * [m, 1, 1], axis=1) / r, 0, 1); ds += ((1 - u * u) ** 2)[:, None] * dep * [m, 1, 1]
         if not is_last: self.tmp = dict(self.X); self.tmp[id] = X + ds; self.draw(); return
         k = np.flatnonzero(np.abs(ds).max(1) > 1e-5)
