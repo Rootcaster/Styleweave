@@ -1,6 +1,21 @@
 """Right of the preview: the tools that correct what is shown. Below it: the races, faces or bodies."""
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QCursor, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from .window import *
 from . import dye, preview, renderer, retouch
+
+
+
+def bucket_cursor(ratio=1.):
+    """Paint bucket that pours: the tip of the paint is the point that is clicked. Same drawing as the brush of viewer.py, with a white edge."""
+    s = 36; m = QPixmap(round(s * ratio), round(s * ratio)); m.setDevicePixelRatio(ratio); m.fill(Qt.transparent); q = QPainter(m); q.setRenderHint(QPainter.Antialiasing); q.translate(2, s - 3)       # the origin is the tip
+    paint, pail, mouth, handle = (QPainterPath() for _ in range(4)); paint.moveTo(0, 0); paint.cubicTo(-1, -7, 0, -17, 6, -21); paint.lineTo(12, -16); paint.cubicTo(6, -14, 4, -8, 0, 0); turn = QTransform().translate(16, -16).rotate(-48)
+    pail.moveTo(-8, -7); pail.lineTo(8, -7); pail.lineTo(6, 9); pail.quadTo(0, 11.5, -6, 9); pail.closeSubpath(); mouth.addEllipse(QPointF(0, -7), 8, 2.8); handle.moveTo(-8, -7); handle.cubicTo(-6, -17, 6, -17, 8, -7); pail, mouth, handle = (turn.map(x) for x in (pail, mouth, handle))
+    pen = lambda c, w: QPen(QColor(c), w, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+    for x in (handle, pail, mouth, paint): q.strokePath(x, pen('white', 4.5))
+    q.strokePath(handle, pen('#16161c', 1.6)); q.setPen(pen('#16161c', 1.4))
+    for x, c in ((pail, '#c9ccd6'), (mouth, own.PALETTE[2]), (paint, own.PALETTE[2])): q.setBrush(QColor(c)); q.drawPath(x)
+    q.end(); return QCursor(m, 2, s - 3)
 
 
 class Choices(QWidget):
@@ -44,7 +59,7 @@ class Workshop:
 
     def show_tools(self):
         """The list of the tools, or the settings of the one that is used."""
-        empty(self.tools); self.inputs = {}; self.wait.stop(); self.v2.brush = self.tool if self.target and self.tool in ('drag', *retouch.RUBBED) else None; self.v2.point = None if self.spot is None or not self.target else self._seen(self.spot)
+        empty(self.tools); self.inputs = {}; self.wait.stop(); self.v2.brush = self.tool if self.target and self.tool in ('drag', *retouch.RUBBED) else None; self.target and self.tool == 'fill' and self.v2.setCursor(bucket_cursor(self.v2.devicePixelRatioF())); self.v2.point = None if self.spot is None or not self.target else self._seen(self.spot)
         if not self.p or not self.item: return
         i, t = self.item, self.target; self.t_tools.setText(txt('Correct: {name}', name=i.name(t)) if t else txt('Tools'))
         if not t: self.tools.addWidget(label('Click a name below to see the result and correct it.', 's')); self.tools.addStretch(1); return
