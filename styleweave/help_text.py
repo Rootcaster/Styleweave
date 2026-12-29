@@ -9,7 +9,7 @@ GUIDE = (
      'Hair: Clear the ears and Lift off the skin act by themselves. The other tools move, smooth or remove strands. Makeup and tattoos: move, resize, turn or erase the drawing.'),
     ('Hairstyles', '“Replaces” moves the hairstyle to another number, for example when two mods use the same one.',
      '“Length” changes the hair below the chin, for the races you checked. 100 % is the usual length for each race.',
-     '“Second colour” places the highlights of your character: on one half, or on the lower part. The colour brush then adds or removes some by hand.'),
+     '“Second colour” places the highlights of your character: on one half, or on the lower part. The colour brush then adds some by hand, and the colour eraser takes some off. The paint bucket colours a whole strand in one click; on the hairstyles of the game, it is often a larger part.'),
     ('Makeup and tattoos', 'Only what is drawn on the skin is taken: the new face or body keeps its own skin. Check “All the skin of the mod” to take everything.',
      '“Strength” makes the drawing lighter.'),
     ('Good to know', 'The Vanilla skin is the same on both sides: a tattoo made for one side appears on both. The other bodies do not have this limit.',

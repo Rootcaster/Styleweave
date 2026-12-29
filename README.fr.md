@@ -42,7 +42,7 @@ Le programme Windows n’est pas signé : SmartScreen peut afficher un avertisse
 
 ## Réglages
 
-- **Coiffures** : longueur sous le menton, pour les races cochées. La **seconde couleur**, celle des mèches de ton personnage, se place sur une moitié, du milieu aux pointes, ou au pinceau. En jeu, active les mèches. Tu peux aussi donner un autre numéro à la coiffure, par exemple quand deux mods utilisent le même.
+- **Coiffures** : longueur sous le menton, pour les races cochées. La **seconde couleur**, celle des mèches de ton personnage, se place sur une moitié, du milieu aux pointes, ou au pinceau. Une gomme en enlève, et un pot de peinture colore une mèche entière en un clic. En jeu, active les mèches. Tu peux aussi donner un autre numéro à la coiffure, par exemple quand deux mods utilisent le même.
 - **Maquillage et tatouages** : intensité du dessin. Seul le dessin est repris, le nouveau visage ou corps garde donc sa propre peau ; une case permet de prendre toute la peau du mod.
 - **Les tatouages qui brillent** gardent leur lueur sur le nouveau corps.
 

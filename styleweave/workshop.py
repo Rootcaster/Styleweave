@@ -1,6 +1,6 @@
 """Right of the preview: the tools that correct what is shown. Below it: the races, faces or bodies."""
 from .window import *
-from . import preview, retouch
+from . import dye, preview, renderer, retouch
 
 
 class Choices(QWidget):
@@ -71,13 +71,14 @@ class Workshop:
         elif o == 'volume': number('Distance', 'v', -30, 30, 0, 'mm', .5)
         elif o == 'grow': number('Size', 'v', -70, 150, 0, '%')
         elif o == 'spin': number('Angle', 'v', -180, 180, 0, '°')
-        elif o in retouch.RUBBED: number('Strength', 'v', 10, 100, 60 if o == 'smooth' else 100, '%', 5) if o in ('smooth', 'dye') or self.on_skin() else None; o == 'dye' and box('Take the second colour off', 'off', False)
+        elif o in retouch.RUBBED: number('Strength', 'v', 10, 100, 60 if o == 'smooth' else 100, '%', 5) if o in ('smooth', 'dye') or self.on_skin() else None
         spots = o in ('move', 'turn', 'size', 'volume', 'grow', 'spin')
         if spots:
             always = i.kind == 'tattoo' or o in ('grow', 'spin')
             if not always: box('Only around the clicked point', 'local', False)
             self.always = always
-        if spots or o in ('drag', *retouch.RUBBED): number('Radius', 'r', .3, 40, dict(erase=1, smooth=3, dye=1.5).get(o, 5 if i.kind != 'makeup' else 2), 'cm', .1); self.radius = self.inputs['r']
+        if spots or o in ('drag', *retouch.RUBBED): number('Radius', 'r', .3, 40, dict(erase=1, smooth=3, dye=1.5, undye=1.5).get(o, 5 if i.kind != 'makeup' else 2), 'cm', .1); self.radius = self.inputs['r']
+        if o == 'fill': box('Take the colour off the strand instead', 'off', False)
         if o not in ('ears', 'skull'):
             if self.shared_sides(): self.tools.addWidget(label('Both sides share the same picture: they change together.', 's'))
             else: box('Do the same on the other side', 'mirror', False)
@@ -96,7 +97,7 @@ class Workshop:
                 self.tools.addWidget(make_button('Reuse values', recall))
                 self.tools.addWidget(label('Apply adds a new correction.', 's'))
             break
-        if o not in ('drag', 'lock', *retouch.RUBBED): self.tools.addLayout(row(make_button('Cancel', lambda: self.pick(None)), make_button('Apply', self.apply, True)))
+        if o not in ('drag', 'lock', 'fill', *retouch.RUBBED): self.tools.addLayout(row(make_button('Cancel', lambda: self.pick(None)), make_button('Apply', self.apply, True)))
         self.tools.addStretch(1)
         if o in ('ears', 'skull'): self.wait.start()       # their effect is seen at once
     def _advice(self, o):
@@ -106,7 +107,7 @@ class Workshop:
         if self.radius is not None and self.tool in ('move', 'turn', 'size', 'volume', 'grow', 'spin'): self.radius.setEnabled(self.always or self.inputs['local'].isChecked())
     def _set(self):
         """A setting changed."""
-        self.kept[self.item.kind, self.tool] = {**self.kept.get((self.item.kind, self.tool), {}), **{k: x.isChecked() if isinstance(x, QCheckBox) else x.currentData() if isinstance(x, QComboBox) else x.value() for k, x in self.inputs.items() if k in ('r', 'mirror', 'side') or self.tool in ('ears', 'skull', *retouch.RUBBED)}}; self.tool in ('drag', 'lock', *retouch.RUBBED) or self.wait.start()
+        self.kept[self.item.kind, self.tool] = {**self.kept.get((self.item.kind, self.tool), {}), **{k: x.isChecked() if isinstance(x, QCheckBox) else x.currentData() if isinstance(x, QComboBox) else x.value() for k, x in self.inputs.items() if k in ('r', 'mirror', 'side') or self.tool in ('ears', 'skull', 'fill', *retouch.RUBBED)}}; self.tool in ('drag', 'lock', 'fill', *retouch.RUBBED) or self.wait.start()
 
     # ----- the correction
     def _real(self, x, way=False): c, s = preview.place(self.item.kind, self.target); return np.asarray(x, float) * s + (0 if way else c)
@@ -117,7 +118,7 @@ class Workshop:
         if 'mirror' in c and c['mirror'].isChecked(): r['mirror'] = True
         if 'r' in c: r['r'] = c['r'].value() / 100
         if 'v' in c: r['amount'] = c['v'].value()
-        elif o == 'erase': r['amount'] = 100.
+        elif o in ('erase', 'undye', 'fill'): r['amount'] = 100.
         elif 0 in c: r['amount'] = [c[k].value() for k in range(3)]
         if 'off' in c and c['off'].isChecked(): r['off'] = True
         if 'side' in c: r['side'] = c['side'].currentData()
@@ -155,6 +156,7 @@ class Workshop:
     # ----- mouse
     def clicked_at(self, id, v, P):
         if not self.target or not self.tool or self.tool in ('drag', 'ears', 'skull', *retouch.RUBBED): return
+        if self.tool == 'fill': return self.fill_strand(id, P)
         self.spot = self._real(P)
         if self.tool == 'lock':
             if id == 'hair': self.add_fix(self.made(at=np.round(self.spot, 5).tolist()))
@@ -162,6 +164,13 @@ class Workshop:
         self.v2.point = np.array(P); self.v2.update()
         if 'local' in self.inputs: self.inputs['local'].setChecked(True)
         self.try_out()
+    def fill_strand(self, id, P):
+        if id != 'hair': return
+        op, s = self.made(at=np.round(self._real(self._shown_at(P)), 5).tolist()), self._live()
+        if s is not None:
+            Q, _, touched = s.state; before, after = (np.concatenate(s.cloth.dyed(t, *s.colour, s.takes)) for t in (touched, (*touched, s.cloth.rubbed(Q, op))))
+            if (before == after).all(): self.l_view.setText(txt('Nothing to change here: this strand is already like that, or it cannot take the second colour.')); return
+        self.add_fix(op)
     def _live(self):
         """The hair as it is shown, to follow the mouse without waiting."""
         s = self.shape_shown
@@ -169,7 +178,7 @@ class Workshop:
     def _follow(self, op):
         s = self._live()
         if s is None: return
-        P, kept, touched = s.state; new = s.strands(P, kept, [*touched, s.cloth.rubbed(P, op)]) if op['tool'] == 'dye' else s.strands(*s.cloth.moved(P, op, kept), touched); self.v2.display(l := [x for x in self.v2.render_items if x.name != 'hair'] + new, [x.name for x in l])
+        P, kept, touched = s.state; new = s.strands(P, kept, [*touched, s.cloth.rubbed(P, op)]) if op['tool'] in dye.BRUSHES else s.strands(*s.cloth.moved(P, op, kept), touched); self.v2.display(l := [x for x in self.v2.render_items if x.name != 'hair'] + new, [x.name for x in l])
     def pull(self, grabbing, way, last):
         if self.tool != 'drag' or not self.target or 'r' not in self.inputs: return
         way = self._real(way, True); op = self.made(at=np.round(self._real(grabbing[2]), 5).tolist(), amount=np.round(way, 6).tolist())
@@ -179,13 +188,26 @@ class Workshop:
         if self.on_skin(): self.v2.point = grabbing[2] + self._seen(way + self._seen_origin()); self.v2.update()
         else: self._follow(op)
     def _seen_origin(self): return preview.place(self.item.kind, self.target)[0]
+    def _shown_at(self, P):
+        """Point of the hair that is seen where the mouse met P: the empty parts of the strands in front do not count."""
+        d = -self.v2.camera().rot()[2]; start = P; items = self.v2.render_items
+        for _ in range(12):       # as many strands as it may go through
+            l = [(*r, i) for i in items if len(i.T) and (r := renderer.hit_test(i.P, i.T, start - d * 1e-6, d))]
+            if not l: break
+            _, k, Q, i = min(l, key=lambda r: r[0])
+            if i.name != 'hair': break
+            if i.texture is None: return Q
+            a, b, c = i.P[i.T[k]]; n = np.cross(b - a, c - a); y, z = np.cross(Q - a, c - a) @ n / (n @ n), np.cross(b - a, Q - a) @ n / (n @ n); u, v = np.array([1 - y - z, y, z]) @ i.UV[i.T[k]] % 1; A = i.texture.colour[..., 3]
+            if A[int(v * A.shape[0]) % A.shape[0], int(u * A.shape[1]) % A.shape[1]] >= 128: return Q
+            start = Q + d * 2e-6
+        return P
     def rub(self, spot, last):
         if self.tool not in retouch.RUBBED or not self.target or 'r' not in self.inputs: self.stroke = None; return
         if last:
             l, self.stroke = self.stroke, None
             if l: self.add_fix(self.made(path=l))
             return
-        x = np.round(self._real(spot[2]), 5).tolist()
+        x = np.round(self._real(self._shown_at(spot[2]) if self.tool == 'undye' else spot[2]), 5).tolist()
         if self.stroke is None: self.stroke = [x]
         elif np.linalg.norm(np.subtract(x, self.stroke[-1])) > .25 * self.inputs['r'].value() / 100: self.stroke.append(x)
         else: return

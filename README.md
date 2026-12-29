@@ -42,7 +42,7 @@ The Windows program is not signed, so SmartScreen may warn you.
 
 ## Settings
 
-- **Hairstyles**: length below the chin, for the races you check. The **second colour**, the one of your character’s highlights, goes on one half, from the middle down, or where you paint it with a brush. In the game, switch on the highlights. You can also move the hairstyle to another number, for example when two mods use the same one.
+- **Hairstyles**: length below the chin, for the races you check. The **second colour**, the one of your character’s highlights, goes on one half, from the middle down, or where you paint it with a brush. An eraser takes it off, and a paint bucket colours a whole strand in one click. In the game, switch on the highlights. You can also move the hairstyle to another number, for example when two mods use the same one.
 - **Makeup and tattoos**: strength of the drawing. Only the drawing is taken, so the new face or body keeps its own skin; a box takes all the skin of the mod instead.
 - **Tattoos that glow** keep their glow on the new body.
 

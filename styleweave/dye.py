@@ -6,6 +6,8 @@ from . import textures
 MODES = ('strands', 'Strands'), ('left', 'Left half'), ('right', 'Right half'), ('tips', 'From the middle down'), ('none', 'Nowhere, for the brush')
 STEPS = 4       # between nothing and everything
 OWN, INVERTED = -1, -2       # the strands of the picture, and the opposite
+BRUSHES = 'dye', 'undye'       # tools that place the colour, or take it off, by rubbing
+TOOLS = *BRUSHES, 'fill'
 NAME = re.compile(r'_dye([0-9i])\.mtrl$')
 letter = lambda c: 'i' if c == INVERTED else str(c)
 number = lambda s: INVERTED if s == 'i' else int(s)
@@ -23,15 +25,15 @@ def base(P, mode, swap):
 
 
 def amounts(P, T, pieces, touched, mode='strands', swap=False):
-    """What each triangle takes: OWN, INVERTED or a number of STEPS. pieces: strand of each point. touched: [(how much each point is rubbed, True to take the colour off)]"""
-    v = base(P, mode, swap); own = v is None; v = np.zeros(len(P)) if own else v; reached = np.zeros(len(P))
-    for w, off in touched: v = v * (1 - w) if off else v + (1 - v) * w; reached = np.maximum(reached, w)
-    t = v[T].mean(1)
+    """What each triangle takes: OWN, INVERTED or a number of STEPS. pieces: strand of each point. touched: [(how much each point is rubbed, or each triangle if there are two dimensions, True to take the colour off)]"""
+    v = base(P, mode, swap); own = v is None; v = np.zeros(T.shape) if own else v[T]; reached = np.zeros(T.shape)       # for each corner
+    for w, off in touched: w = w if w.ndim == 2 else w[T]; v = v * (1 - w) if off else v + (1 - v) * w; reached = np.maximum(reached, w)
+    t = v.mean(1)
     if mode == 'tips': t = t + (np.modf(np.sin(pieces[T[:, 0]] * 12.9898) * 43758.5453)[0] * .5) * t * (1 - t) * 2       # each strand starts a little higher or lower
     r = np.clip(np.floor(t * STEPS + .5), 0, STEPS).astype(int)
-    if own: r[reached[T].mean(1) < .25] = INVERTED if swap else OWN
+    if own: r[reached.mean(1) < .25] = INVERTED if swap else OWN
     return r
-def plain(mode, swap, ops): return mode == 'strands' and not swap and not any(o['tool'] == 'dye' for o in ops)
+def plain(mode, swap, ops): return mode == 'strands' and not swap and not any(o['tool'] in TOOLS for o in ops)
 
 
 def level(blue, c):

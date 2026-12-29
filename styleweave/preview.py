@@ -82,7 +82,7 @@ class Hairstyle:
         self.b = b; self.meshes = [x for x in mdl.read(raw)[0] if x.vc]; self.colour = colour, swap; self.takes = [dye.of_hair(read(hair.place_of(x.mat, b, h)) or b'') for x in self.meshes]; self.texture = lru_cache(None)(lambda mat, c: _strands(read, mat, c, self.hair_rgb, second_rgb)); self.cloth = None
     def corrected(self, ops):
         """(points, triangles that remain), all meshes together."""
-        if self.cloth is None: self.cloth = retouch.Hair([(x.P, x.tris) for x in self.meshes], self.b, np.concatenate([retouch._ear_points(x) if self.b in hair.CATS else np.zeros(x.vc, bool) for x in self.meshes]) if self.meshes else None); self.welds = [geo.weld_vertices(x.P) for x in self.meshes]
+        if self.cloth is None: self.cloth = retouch.Hair([(x.P, x.tris) for x in self.meshes], self.b, np.concatenate([retouch._ear_points(x) if self.b in hair.CATS else np.zeros(x.vc, bool) for x in self.meshes]) if self.meshes else None, [x.UV for x in self.meshes]); self.welds = [geo.weld_vertices(x.P) for x in self.meshes]
         return self.cloth.replay(ops)
     def strands(self, P, kept, touched=()):
         """What is drawn of the hair, one part for each amount of second colour. touched: see retouch.Hair.replay."""

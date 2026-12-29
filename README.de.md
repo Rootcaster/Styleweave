@@ -42,7 +42,7 @@ Das Windows-Programm ist nicht signiert: SmartScreen zeigt eventuell eine Warnun
 
 ## Einstellungen
 
-- **Frisuren**: Länge unterhalb des Kinns, für die angehakten Völker. Die **zweite Farbe**, die der Strähnchen deines Charakters, kommt auf eine Hälfte, von der Mitte abwärts oder mit dem Pinsel dorthin, wo du willst. Schalte im Spiel die Strähnchen ein. Du kannst der Frisur auch eine andere Nummer geben, zum Beispiel wenn zwei Mods dieselbe benutzen.
+- **Frisuren**: Länge unterhalb des Kinns, für die angehakten Völker. Die **zweite Farbe**, die der Strähnchen deines Charakters, kommt auf eine Hälfte, von der Mitte abwärts oder mit dem Pinsel dorthin, wo du willst. Ein Radierer entfernt sie, und ein Farbeimer färbt eine ganze Strähne mit einem Klick. Schalte im Spiel die Strähnchen ein. Du kannst der Frisur auch eine andere Nummer geben, zum Beispiel wenn zwei Mods dieselbe benutzen.
 - **Make-up und Tattoos**: Stärke der Zeichnung. Nur die Zeichnung wird übernommen, das neue Gesicht oder der neue Körper behält also seine eigene Haut; mit einem Häkchen übernimmst du die ganze Haut des Mods.
 - **Leuchtende Tattoos** leuchten auch auf dem neuen Körper.
 

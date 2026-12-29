@@ -6,6 +6,11 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+### Added
+
+- “Colour eraser”, beside the colour brush: rub the hair to take the second colour off. It works on what you point at, even on the large triangles of the hairstyles of the game. It replaces the box “Take the second colour off” of the brush. Projects already saved do not change.
+- “Paint bucket”: click a strand to give it the second colour whole, or to take it off. On the hairstyles of the game, whose strands are sewn together, a click often colours a larger part.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

@@ -14,6 +14,8 @@ TOOLS = {
     'erase': ('Erase', 'Rub what you want to remove.'),
     'lock': ('Remove a strand', 'Click a strand to take it off whole.'),
     'dye': ('Colour brush', 'Rub the hair to spread the second colour.'),
+    'undye': ('Colour eraser', 'Rub the hair to take the second colour off.'),
+    'fill': ('Paint bucket', 'Click a strand to give it the second colour whole.'),
     'move': ('Move', 'Exact move, in millimetres.'),
     'turn': ('Turn', 'Turn in the three directions.'),
     'size': ('Size', 'Width, height and depth, separately.'),
@@ -21,9 +23,9 @@ TOOLS = {
     'grow': ('Size', 'Enlarge or shrink the drawing around a point.'),
     'spin': ('Turn', 'Turn the drawing around a point.'),
 }
-GROUPS = dict(hair={'Usual corrections': ('ears', 'skull'), 'With the mouse': ('drag', 'smooth', 'erase', 'lock'), 'Second colour': ('dye',), 'Shape': ('move', 'turn', 'size', 'volume')},
+GROUPS = dict(hair={'Usual corrections': ('ears', 'skull'), 'With the mouse': ('drag', 'smooth', 'erase', 'lock'), 'Second colour': dye.TOOLS, 'Shape': ('move', 'turn', 'size', 'volume')},
               makeup={'With the mouse': ('drag', 'erase'), 'Place of the drawing': ('move', 'grow', 'spin')}); GROUPS['tattoo'] = GROUPS['makeup']
-RUBBED = 'smooth', 'erase', 'dye'       # tools that follow the mouse
+RUBBED = 'smooth', 'erase', *dye.BRUSHES       # tools that follow the mouse
 SIDES = ('behind', 'Behind the ears'), ('front', 'In front of the ears'), ('auto', 'Each strand on its side')
 
 
@@ -42,6 +44,14 @@ def _path(P, o, m=1):
     for a, b in zip(L[:-1] if len(L) > 1 else L, L[1:] if len(L) > 1 else L):
         d = b - a; t = np.clip((P - a) @ d / max(d @ d, 1e-12), 0, 1); w = np.maximum(w, _fall(np.linalg.norm(P - a - t[:, None] * d, axis=1) / o['r']))
     return w
+SPOTS = np.array([(a, b, 4 - a - b) for a in range(5) for b in range(5 - a)]) / 4       # places looked at in each triangle
+def _under(P, T, o, m=1):
+    """How much a rubbed line covers each triangle. One that is under the line counts whole: those of the game are often larger than the brush, and none of their corners would be reached."""
+    L = np.array(o['path'], float).reshape(-1, 3) * [m, 1, 1]; w = np.zeros(len(T)); q = P[T]; k = np.flatnonzero((q.min(1) < L.max(0) + o['r']).all(1) & (q.max(1) > L.min(0) - o['r']).all(1)); q = q[k]
+    if not len(k): return w
+    s = np.minimum(_path(np.einsum('sk,nkc->nsc', SPOTS, q).reshape(-1, 3), o, m) * 2, 1).reshape(len(k), -1).mean(1); a, b, c = q[:, 0], q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; n = np.cross(b, c); d = np.maximum((n * n).sum(1), 1e-24)
+    for x in L: v = x - a; y, z = (np.cross(v, c) * n).sum(1) / d, (np.cross(b, v) * n).sum(1) / d; s[(np.abs((v * n).sum(1)) < 1e-3 * np.sqrt(d)) & (y > -1e-3) & (z > -1e-3) & (y + z < 1.001)] = 1       # less than a millimetre away
+    w[k] = s; return w
 def _turning(degrees):
     r = np.eye(3)
     for axis, g in enumerate(np.radians(degrees)): c, s = np.cos(g), np.sin(g); i, j = (axis + 1) % 3, (axis + 2) % 3; m = np.eye(3); m[i, i] = m[j, j] = c; m[i, j], m[j, i] = -s, s; r = m @ r
@@ -95,9 +105,9 @@ def _ear_push(P, F, o, r):
 
 class Hair:
     """The hair of a model as a single cloth, on which the corrections are replayed. fixed: points that stay, the ears of the Miqo'te."""
-    def __init__(self, parts, r, fixed=None):
-        """parts: [(points, triangles)]"""
-        self.even = None; self.r = r; self.at = np.cumsum([0] + [len(P) for P, _ in parts]); self.P = np.concatenate([P for P, _ in parts]) if parts else np.zeros((0, 3)); self.T = np.concatenate([t + k for (_, t), k in zip(parts, self.at)]) if parts else np.zeros((0, 3), int); self.of = np.repeat(np.arange(len(parts)), [len(t) for _, t in parts]); self.fixed = np.zeros(len(self.P), bool) if fixed is None else fixed; self.F = geo.Fabric(self.P, self.T) if len(self.T) else None
+    def __init__(self, parts, r, fixed=None, UV=None):
+        """parts: [(points, triangles)]. UV: places in the picture, one list for each part, to tell the strands apart"""
+        self.even = self.known = None; self.UV = UV; self.r = r; self.at = np.cumsum([0] + [len(P) for P, _ in parts]); self.P = np.concatenate([P for P, _ in parts]) if parts else np.zeros((0, 3)); self.T = np.concatenate([t + k for (_, t), k in zip(parts, self.at)]) if parts else np.zeros((0, 3), int); self.of = np.repeat(np.arange(len(parts)), [len(t) for _, t in parts]); self.fixed = np.zeros(len(self.P), bool) if fixed is None else fixed; self.F = geo.Fabric(self.P, self.T) if len(self.T) else None
     def moved(self, P, o, kept):
         """Points after one correction, and triangles that remain."""
         t = o['tool']; D = np.zeros_like(P); F = self.F
@@ -129,12 +139,28 @@ class Hair:
     def replay(self, ops):
         P, kept = self.P, np.ones(len(self.T), bool); self.touched = []
         for o in ops:
-            if o['tool'] == 'dye': len(P) and self.touched.append(self.rubbed(P, o)); continue
+            if o['tool'] in dye.TOOLS: len(P) and self.touched.append(self.rubbed(P, o)); continue
             if len(self.T): P, kept = self.moved(P, o, kept)
         return P, kept
     def rubbed(self, P, o):
-        """How much the colour brush reaches each point, and whether it takes the colour off."""
+        """How much the colour brush reaches each point, or the eraser and the bucket each triangle, and whether it takes the colour off."""
+        if o['tool'] == 'fill': return np.max([self.strand(P, o, m) for m in _both(o)], 0)[:, None].astype(float) * o['amount'] / 100, bool(o.get('off'))
+        if o['tool'] == 'undye': return np.max([_under(P, self.T, o, m) for m in _both(o)], 0)[:, None], True
         return np.minimum(np.max([_path(P, o, m) for m in _both(o)], 0) * 2, 1) * o['amount'] / 100, bool(o.get('off'))
+    def strands(self):
+        """Number of the strand of each triangle. The hair of the game is sewn in one piece: the seams of the picture part its strands too. Two layers laid on each other are the same strand."""
+        if self.known is None:
+            key = np.round(self.P / 1e-5); at = np.repeat(np.arange(len(self.at) - 1), np.diff(self.at)); key = np.c_[key, at] if self.UV is None else np.c_[key, at, np.round(np.concatenate(self.UV) / 5e-4)]
+            t = np.unique(key.astype(np.int64), axis=0, return_inverse=True)[1].ravel()[self.T]; l = geo.pieces(int(t.max()) + 1, np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])[t[:, 0]]; same = np.unique(np.sort(self.F.w[self.T], 1), axis=0, return_inverse=True)[1].ravel(); o = np.argsort(same, kind='stable'); k = same[o][:-1] == same[o][1:]; self.known = geo.pieces(int(l.max()) + 1, l[o[:-1][k]], l[o[1:][k]])[l]
+        return self.known
+    def strand(self, P, o, m=1):
+        """Triangles of the strand at the place of the correction. None if the hair is further than 3 cm."""
+        x = np.array(o['at']) * [m, 1, 1]; none = np.zeros(len(self.T), bool)
+        if not len(self.T): return none
+        q = P[self.T]; k = np.flatnonzero((q.min(1) < x + .03).all(1) & (q.max(1) > x - .03).all(1) & ~self.fixed[self.T].any(1)); q = q[k]
+        if not len(k): return none
+        d = np.linalg.norm(np.einsum('sk,nkc->nsc', SPOTS, q) - x, axis=2).min(1); a, b, c = q[:, 0], q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; n = np.cross(b, c); s = np.maximum((n * n).sum(1), 1e-24); v = x - a; y, z = (np.cross(v, c) * n).sum(1) / s, (np.cross(b, v) * n).sum(1) / s; on = (y > -1e-3) & (z > -1e-3) & (y + z < 1.001); d[on] = np.minimum(d, np.abs((v * n).sum(1)) / np.sqrt(s))[on]; i = int(d.argmin())
+        return self.strands() == self.strands()[k[i]] if d[i] < .03 else none
     def dyed(self, touched, mode='strands', swap=False, takes=None):
         """Amount of second colour of each triangle, one list for each part. takes: can each part have it? All by default. The ears of the Miqo'te keep their own."""
         r = dye.amounts(self.P, self.T, self.F.lab[self.F.w], touched, mode, swap) if len(self.T) else np.zeros(0, int); r[self.fixed[self.T].any(1)] = dye.OWN
@@ -148,7 +174,7 @@ def hairstyle(meshes, r, ops, mode='strands', swap=False, takes=()):
     meshes = [m for m in meshes if m.vc]
     plain = dye.plain(mode, swap, ops)
     if not meshes or not ops and plain: return meshes
-    fixed = np.concatenate([_ear_points(m) if r in hair.CATS else np.zeros(m.vc, bool) for m in meshes]); H = Hair([(m.P, m.tris) for m in meshes], r, fixed); P, kept = H.replay(ops); out = []; colours = [None] * len(meshes) if plain else H.dyed(H.touched, mode, swap, [m.mat in takes for m in meshes])
+    fixed = np.concatenate([_ear_points(m) if r in hair.CATS else np.zeros(m.vc, bool) for m in meshes]); H = Hair([(m.P, m.tris) for m in meshes], r, fixed, [m.UV for m in meshes]); P, kept = H.replay(ops); out = []; colours = [None] * len(meshes) if plain else H.dyed(H.touched, mode, swap, [m.mat in takes for m in meshes])
     for m, (Q, k), c in zip(meshes, H.parts(P, kept), colours):
         if not k.any(): continue
         if np.abs(Q - m.P).max() > 1e-7:
