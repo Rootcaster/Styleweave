@@ -15,24 +15,10 @@ class MainWindow(Workshop, FromMod, Window):
     target = None       # shown on the right view
     wanted = None       # preview asked for while another one was being prepared
     filling = False
+    palette_key = 'chestnut'
 
     # ----- library
-    def _home_buttons(self): return [make_button('Mods installed in Penumbra', self.show_installed)]
     def _build_home(self, w): super()._build_home(w); self.open_item.setText(txt('Open  →'))
-    def show_installed(self):
-        m = config.read_data().get('mods') or config.guess_folders()[0]
-        if not m or not Path(m).is_dir(): return self.show_error(txt('Your Penumbra mod folder was not found. Choose it in the settings.'))
-        self.library.setCurrentIndex(0); self.sections.button(0).setChecked(True)
-        if self.keep_settings(last_folder=m): self.list_files()
-    def list_files(self):
-        """The packs of the folder, and the mods installed in it."""
-        super().list_files(); root = Path(self.folder.text())
-        try: found = [f for f in root.iterdir() if f.is_dir() and (f / 'meta.json').is_file()]
-        except OSError: found = []
-        if not found: return
-        key = (lambda f: -(f / 'meta.json').stat().st_mtime, lambda f: f.name.casefold(), lambda f: f.name.casefold())[self.order.currentIndex()]
-        for f in sorted(found, key=key): i = QListWidgetItem(f.name); i.setData(Qt.UserRole, str(f)); i.setToolTip(txt('Installed in Penumbra')); self.files.addItem(i)
-        self.filter_files(self.filter.text())
     def run_setup(self):
         m, j = self.e_mods.text().strip(), self.e_game.text().strip()
         try: bodies.run_setup(m, j)
@@ -42,9 +28,6 @@ class MainWindow(Workshop, FromMod, Window):
     def load_mod(self, f, member=None):
         if self.busy: return
         config.remember(last_folder=str(Path(f).parent)); self.run_job(lambda d: open_pack(f, member), self.show_outfit, 'Reading the mod')
-    def dropEvent(self, e):
-        f = next((u.toLocalFile() for u in e.mimeData().urls() if (Path(u.toLocalFile()) / 'meta.json').is_file()), None)
-        QTimer.singleShot(0, lambda: self.load_mod(f)) if f else super().dropEvent(e)
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls() and self.pages.currentWidget() is self.p_home: e.acceptProposedAction()
 
@@ -56,7 +39,8 @@ class MainWindow(Workshop, FromMod, Window):
         self.options = page(column(label('In this mod', 'q'), self.contents, label('Made for', 'eyebrow'), self.l_made, margin=14)); self.options.setObjectName('card'); self.options.setMinimumWidth(270); self.options.setMaximumWidth(360)
         self.c_version = QComboBox(); self.c_version.setAccessibleName(txt('Version shown')); self.c_version.setMaxVisibleItems(24); self.c_version.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed); self.c_version.activated.connect(lambda _: self.show_target()); self.l_version = label('Version shown', folded=False)
         views = [make_button(n, lambda a=a: self.turn(a)) for n, a in (('Front', 0), ('Back', 180), ('Side', 90), ('Other side', -90))]; canvas = QSplitter(Qt.Horizontal); canvas.setChildrenCollapsible(False); canvas.addWidget(self.v1); canvas.addWidget(self.v2)
-        line = row(self.l_version, self.c_version); line.setStretch(1, 1); self.l_view = label('', 's'); stage = page(column(row(*views, None), canvas, self.toolbar, line, self.l_view, gap=10)); stage.layout().setStretch(1, 1)
+        self.l_palette = label('Preview colour', folded=False); self.c_palette = QComboBox(); [self.c_palette.addItem(txt(n), k) for k, n, *_ in preview.PALETTES]; self.c_palette.setAccessibleName(txt('Preview colour')); self.c_palette.activated.connect(lambda _: self.choose_palette(self.c_palette.currentData()))
+        line = row(self.l_version, self.c_version); line.setStretch(1, 1); self.l_view = label('', 's'); stage = page(column(row(*views, None, self.l_palette, self.c_palette), canvas, self.toolbar, line, self.l_view, gap=10)); stage.layout().setStretch(1, 1)
         self.t_targets = label('', 'q'); self.choices = Choices(); self.choices.changed.connect(self.checked); self.choices.pointed.connect(self.pointed); self.l_count = label('', 's', False); wide = QScrollArea(); wide.setWidgetResizable(True); wide.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded); wide.setWidget(self.choices); wide.setMinimumHeight(172); wide.setMaximumHeight(190)
         self.below = page(column(row(self.t_targets, label('Check what you want. Click a name to see it.', 's', False), None, self.l_count, make_button('Check all', lambda: self.check_all(True)), make_button('Uncheck all', lambda: self.check_all(False))), wide, margin=12)); self.below.setObjectName('card'); self.settings = QVBoxLayout(); self.settings.setSpacing(6); self.options.layout().insertLayout(2, self.settings); self._build_tools()
         self.b_undo, self.b_redo = make_button('Undo', self.undo), make_button('Redo', self.redo); self.project_name = label('', 'eyebrow', False); self.project_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred); self.b_export = make_button(txt('Export PMP'), self.export_pack, True)
@@ -80,7 +64,8 @@ class MainWindow(Workshop, FromMod, Window):
 
     def show_outfit(self, p, message=None):
         self.displayed_steps = None
-        self.p = p; self.item = self.target = self.wanted = self.tool = self.trial = self.spot = self.shape_shown = None; self.shown = {}; self.shapes = {}; self.setWindowTitle(NAME + ' · ' + p.pack.title); self.project_name.setText(self.fontMetrics().elidedText(p.pack.title, Qt.ElideRight, 330)); self.project_name.setToolTip(p.pack.title); [v.display([], []) for v in (self.v1, self.v2)]; self.turn(0); self.go_to(self.p_outfit)
+        title = p.name or p.pack.title
+        self.p = p; self.item = self.target = self.wanted = self.tool = self.trial = self.spot = self.shape_shown = None; self.shown = {}; self.shapes = {}; self.setWindowTitle(NAME + ' · ' + p.pack.title); self.project_name.setText(self.fontMetrics().elidedText(title, Qt.ElideRight, 330)); self.project_name.setToolTip(title); [v.display([], []) for v in (self.v1, self.v2)]; self.turn(0); self.go_to(self.p_outfit)
         self.contents.blockSignals(True); self.contents.clear(); [self.contents.addItem(i.title()) for i in p.items]; self.contents.setCurrentRow(0); self.contents.blockSignals(False); notes = []
         if p.missing: notes.append(txt('This mod also has a tattoo for a body that is not in your Penumbra folder: {bodies}.', bodies=', '.join(p.missing)))
         if p.pack.found['paint']: notes.append(txt('Its face paints already work for every race: they are kept as they are.'))
@@ -140,24 +125,27 @@ class MainWindow(Workshop, FromMod, Window):
         if self.p and self.item: self.fill()
 
     # ----- previews
+    def choose_palette(self, key):
+        if key != self.palette_key: self.palette_key = key; self.show_target()
     def show_target(self):
         """Prepare both views in the background. A new request replaces the one that waits."""
         if not self.p or not self.item: return
         p, i, t = self.p, self.item, self.target; a = p.source(i, t) if t else p.of(i)['from'] or i.sources[0]; a = tuple(a) if isinstance(a, list) else a; l = p.versions(i, a); at = self.c_version.currentIndex() if getattr(self, 'version_of', None) == (id(p), i.key) else 0; at = at if 0 <= at < len(l) else 0; self.version_of = id(p), i.key
+        [x.setVisible(i.kind == 'hair') for x in (self.l_palette, self.c_palette)]
         self.c_version.clear(); [self.c_version.addItem(n) for n, _ in l]; self.c_version.setCurrentIndex(at); [x.setVisible(len(l) > 1) for x in (self.c_version, self.l_version)]; self.v1.heading = f"{txt('Original')} · {i.name(a)}"; self.v2.heading = f"{txt('Result')} · {i.name(t)}" if t else txt('Click a line on the right')
         if not l: return
-        o = p.of(i); ask = i, a, t, l[at][1], json.dumps({k: v for k, v in o.items() if k not in ('to', 'from', 'number', 'edits')}), json.dumps([*self.fixes(), *([self.trial] if self.trial else [])] if t else [])
+        o = p.of(i); ask = i, a, t, l[at][1], json.dumps({**{k: v for k, v in o.items() if k not in ('to', 'from', 'number', 'edits')}, **({'palette': self.palette_key} if i.kind == 'hair' else {})}), json.dumps([*self.fixes(), *([self.trial] if self.trial else [])] if t else [])
         if self.busy: self.wanted = ask; return
         self.prepare(ask)
     def prepare(self, ask):
-        p = self.p; i, a, t, file, settings, ops = ask; self.wanted = None; keys = (i.key, a, a, file, json.loads(settings).get('side') if i.kind == 'makeup' else None, '[]'), t and (i.key, a, t, file, settings, ops)
+        p = self.p; i, a, t, file, settings, ops = ask; self.wanted = None; parsed = json.loads(settings); pal = parsed.get('palette', 'chestnut'); keys = (i.key, a, a, file, parsed.get('side') if i.kind == 'makeup' else pal if i.kind == 'hair' else None, '[]'), t and (i.key, a, t, file, settings, ops)
         if all(not k or k in self.shown and (k == keys[0] or k[:5] in self.shapes) for k in keys): self._display(keys); self._said(i); return       # already known: at once
         def work(d):
-            o = json.loads(settings); r = {}; shapes = {}
+            o = {k: v for k, v in parsed.items() if k != 'palette'}; r = {}; shapes = {}
             for k in keys:
                 if not k or k in self.shown and (k[5] == '[]' or k[:5] in self.shapes): continue
                 b = k[2]; o_ = {} if k is keys[0] else o; s = self.shapes.get(k[:5])
-                if s is None: s = preview.Hairstyle(p.pack, i.number, file, a, b, o_.get('length'), o_.get('no_ears', True), o_.get('colour', 'strands'), o_.get('swap', False)) if i.kind == 'hair' else preview.Face(p.pack, file, a, b, o_.get('whole', False), o_.get('strength', 1.), o['side']) if i.kind == 'makeup' else preview.Tattoo(p.pack, file, a, b, project.bodies(), **o_)
+                if s is None: s = preview.Hairstyle(p.pack, i.number, file, a, b, o_.get('length'), o_.get('no_ears', True), o_.get('colour', 'strands'), o_.get('swap', False), palette=pal) if i.kind == 'hair' else preview.Face(p.pack, file, a, b, o_.get('whole', False), o_.get('strength', 1.), o['side']) if i.kind == 'makeup' else preview.Tattoo(p.pack, file, a, b, project.bodies(), **o_)
                 r[k] = s.items(json.loads(k[5])), getattr(s, 'state', None); shapes[k[:5]] = s
             return r, shapes
         self.l_view.setText(txt('Preparing the preview. The first time with a body, it takes about fifteen seconds.') if i.kind == 'tattoo' else txt('Preparing the preview…'))

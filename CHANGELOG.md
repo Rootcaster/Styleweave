@@ -6,6 +6,21 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- Preview colour: five colours for the hair and the highlights. The pack does not change.
+- “Duplicate”, for a project.
+- Open TexTools packs (`.ttmp2` and `.ttmp`), alone or in a `.zip`.
+- “Open a mod folder…”.
+
+### Fixed
+
+- A message explains why a hairstyle whose strands were all erased cannot be exported.
+- Garments of the game whose path shares its index entry with another one (“type 27491”) are read correctly, without the peak of memory.
+- Changing the language saves the open project first, then opens it again.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
@@ -43,6 +58,7 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Tattoos carried from body to body (Bibo+ and its relatives, Gen3, TBSE, HR3, FluxHD, Otopop, bodies of the game), with their relief and their glow.
 - 3D preview next to the original, and a pack that keeps every option of the original mod.
 
-[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Rootcaster/Styleweave/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.1.0

@@ -43,6 +43,7 @@ def _faces(have):
 
 
 class Project:
+    name = ''       # given by the user to a copy of a project
     def __init__(self, pack_path, member=None, pack=None):
         self.pack = pack or Pack(pack_path, member); self.pack_path = str(pack_path); self.edits = []; self.pos = 0; self.exports = []; self.file_path = None; self.items = []; found = self.pack.found; self.missing = []
         for h, have in sorted(found['hair'].items()):
@@ -98,12 +99,12 @@ class Project:
             b = re.sub(r'[^\w +-]+', ' ', self.pack.title).strip()[:60] or 'mod'; f = config.PROJECTS / f'{b}.json'; n = 2
             while f.exists(): f = config.PROJECTS / f'{b} {n}.json'; n += 1
             self.file_path = f
-        d = dict(version=config.VERSION, title=self.pack.title, source=self.pack_path, member=self.pack.internal, edits=self.edits[:self.pos], redo=self.edits[self.pos:], exports=self.exports, date=time.strftime('%Y-%m-%d %H:%M')); config.write_whole(self.file_path, lambda w: w.write(json.dumps(d, ensure_ascii=False).encode())); return self.file_path
+        d = dict(version=config.VERSION, title=self.pack.title, name=self.name, source=self.pack_path, member=self.pack.internal, edits=self.edits[:self.pos], redo=self.edits[self.pos:], exports=self.exports, date=time.strftime('%Y-%m-%d %H:%M')); config.write_whole(self.file_path, lambda w: w.write(json.dumps(d, ensure_ascii=False).encode())); return self.file_path
     @classmethod
     def open_project(c, file_path, say=lambda x: None):
         d = json.loads(Path(file_path).read_text(encoding='utf-8'))
         if not Path(d['source']).exists(): raise FileNotFoundError(2, txt('The original pack was moved or deleted'), d['source'])
-        s = c(d['source'], d.get('member')); s.edits = d['edits'] + d.get('redo', []); s.pos = len(d['edits']); s.exports = d.get('exports', []); s.file_path = Path(file_path); known = {i.key: i for i in s.items}; real = lambda x: tuple(x) if isinstance(x, list) else x
+        s = c(d['source'], d.get('member')); s.name = d.get('name', ''); s.edits = d['edits'] + d.get('redo', []); s.pos = len(d['edits']); s.exports = d.get('exports', []); s.file_path = Path(file_path); known = {i.key: i for i in s.items}; real = lambda x: tuple(x) if isinstance(x, list) else x
         for e in s.edits:       # a body or an option may be gone since
             e['plan'] = {k: {**v, 'to': [t for t in map(real, v['to']) if t in known[k].every()], 'from': real(v['from']) if real(v['from']) in known[k].sources else None} for k, v in e['plan'].items() if k in known}
         return s

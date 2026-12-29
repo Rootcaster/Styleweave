@@ -5,18 +5,16 @@ CAT = {'common': '00', 'bgcommon': '01', 'bg': '02', 'cut': '03', 'chara': '04',
 
 def h(path): return (~zlib.crc32(path.lower().encode())) & 0xffffffff
 
-_idx = {}
+_idx = {}; _syn = {}
 def _load_index(cat):
     if cat in _idx: return _idx[cat]
     p = ROOT + cat + '0000.win32.index2'
-    b = open(p, 'rb').read()
+    with open(p, 'rb') as f: b = f.read()
     hs = struct.unpack_from('<I', b, 0x0c)[0]
     off, size = struct.unpack_from('<II', b, hs + 8)
-    d = {}
-    for i in range(size // 8):
-        hh, data = struct.unpack_from('<II', b, off + i * 8)
-        d[hh] = data
-    _idx[cat] = d
+    soff, ssize = struct.unpack_from('<II', b, hs + 0x54)
+    _idx[cat] = d = {hh: data for hh, data in struct.iter_unpack('<II', memoryview(b)[off:off + (size & ~7)])}
+    _syn[cat] = {b[soff + i + 16:soff + i + 256].split(b'\0', 1)[0].decode('latin1').lower(): struct.unpack_from('<I', b, soff + i + 8)[0] for i in range(0, ssize & ~255, 256)} if ssize else {}
     return d
 
 def _block(f, pos):
@@ -27,9 +25,11 @@ def _block(f, pos):
     return zlib.decompress(f.read(csz), -15)
 
 def read(path):
-    cat = CAT[path.split('/')[0]]
+    cat = CAT.get(path.split('/')[0].lower())
+    if not cat: return None
     d = _load_index(cat)
     data = d.get(h(path))
+    if data is not None and (data & 1): data = _syn[cat].get(path.lower())
     if data is None: return None
     datid = (data >> 1) & 7; off = (data & ~0xF) * 8
     with open(ROOT + f'{cat}0000.win32.dat{datid}', 'rb') as f:

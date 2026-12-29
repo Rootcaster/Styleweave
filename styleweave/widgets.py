@@ -13,7 +13,7 @@ from .phrases import phrase
 from .texts import TEXTS
 from .bodies import menu_order
 from .language import LANGUAGES, txt
-from .viewer import Viewer
+from .viewer import RUB, Viewer
 from .eta import Estimate, duration
 COLOURS = [(.78, .40, .39), (.36, .56, .77), (.85, .70, .34), (.47, .68, .49), (.63, .49, .74), (.85, .57, .34), (.42, .68, .70), (.72, .55, .45)]; SKIN = (.89, .76, .68)
 STYLE = Path(__file__).with_name(f'{NAME.lower()}.qss').read_text(encoding='utf-8')

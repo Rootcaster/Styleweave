@@ -16,7 +16,7 @@ Styleweave gives **the hairstyles, makeup and tattoos of your Final Fantasy XIV 
 ## What you need
 
 - Final Fantasy XIV and [Penumbra](https://github.com/xivdev/Penumbra).
-- A **mod with a hairstyle, a makeup or a tattoo**: a `.pmp` or `.zip` file, or a mod already installed in Penumbra.
+- A **mod with a hairstyle, a makeup or a tattoo**: a `.pmp`, `.ttmp2` or `.zip` file, or a mod already installed in Penumbra.
 - For tattoos: the body the mod is made for and the one you want, both installed in Penumbra. The Vanilla bodies, those of the game, are always there.
 
 Styleweave contains no mod, no body and no game file.
@@ -60,7 +60,7 @@ You can undo everything, and your projects are saved by themselves.
 - A makeup does not glow, and neither does a tattoo on Hrothgar fur.
 - Some strands of hair may stop moving on their own when a race does not have their bones in the game. Styleweave tells you.
 - Face paints already work for every race: they are kept as they are.
-- Old TexTools mods (`.ttmp2`) must be imported into Penumbra first.
+- The extra settings of TexTools mods (`.meta` files in a `.ttmp2`) are not kept. If something is missing, import the mod into Penumbra and open it from there.
 
 The original mod is never changed, and an existing pack is never overwritten. Everything runs on your computer. None of your files leave it. Once a day, Styleweave asks GitHub whether there is a new version: you can turn this off in the settings. The Flatpak has no internet access, so it never asks.
 

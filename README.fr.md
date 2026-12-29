@@ -16,7 +16,7 @@ Styleweave donne **les coiffures, le maquillage et les tatouages de tes mods Fin
 ## Ce qu’il te faut
 
 - Final Fantasy XIV et [Penumbra](https://github.com/xivdev/Penumbra).
-- Un **mod avec une coiffure, un maquillage ou un tatouage** : un fichier `.pmp` ou `.zip`, ou un mod déjà installé dans Penumbra.
+- Un **mod avec une coiffure, un maquillage ou un tatouage** : un fichier `.pmp`, `.ttmp2` ou `.zip`, ou un mod déjà installé dans Penumbra.
 - Pour les tatouages : le corps pour lequel le mod est fait et celui que tu veux, tous deux installés dans Penumbra. Les corps Vanilla, ceux du jeu, sont toujours là.
 
 Styleweave ne contient aucun mod, aucun corps et aucun fichier du jeu.
@@ -60,7 +60,7 @@ Tu peux tout annuler, et tes projets s’enregistrent tout seuls.
 - Un maquillage ne brille pas, un tatouage sur le pelage d’un Hrothgar non plus.
 - Certaines mèches peuvent ne plus bouger toutes seules quand une race n’a pas leurs os dans le jeu. Styleweave te le dit.
 - Les peintures de visage marchent déjà pour toutes les races : elles sont gardées telles quelles.
-- Les anciens mods TexTools (`.ttmp2`) doivent d’abord être importés dans Penumbra.
+- Les réglages annexes des mods TexTools (fichiers `.meta` d’un `.ttmp2`) ne sont pas repris. S’il manque quelque chose, importe le mod dans Penumbra et ouvre-le depuis là.
 
 Le mod d’origine n’est jamais modifié, et un pack existant n’est jamais écrasé. Tout se passe sur ton ordinateur. Aucun de tes fichiers n’en sort. Une fois par jour, Styleweave demande à GitHub s’il existe une nouvelle version : tu peux le désactiver dans les réglages. Le Flatpak n’a pas accès à internet, il ne le demande donc jamais.
 

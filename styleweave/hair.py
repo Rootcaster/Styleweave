@@ -3,9 +3,11 @@ import re
 from functools import lru_cache
 import numpy as np
 from . import dye, geo, mdl, races, sqpack, textures
+from .language import txt
 KEY = re.compile(r'^chara/human/c(\d{4})/obj/hair/h(\d{4})/model/c\1h\2_hir\.mdl$')
 EARS = 'ears'       # materials added for the ears of the game
 MATERIAL = re.compile(r'^/mt_c(\d{4})h(\d{4})_(.+)\.mtrl$')
+VIERA = '1701', '1801'       # their ears are models apart
 CATS = '0701', '0801'       # the ears of the Miqo'te are part of their hairstyles
 TUFT = .04
 GAP = .0025       # at least this far from the skin, when the original was
@@ -98,15 +100,19 @@ def _game_ears(r, h):
         if not (raw := sqpack.read(m.mat)): return None
         files |= {m.mat.lower(), *(x.lower() for x in textures.material(raw)[2].values())}
     return (l, files) if l else None
+def boxes(r, h):
+    """Boxes of the bones of a hairstyle of the game."""
+    return mdl.read(sqpack.read(key(r, h)))[1]['bonebb'] if races.exists(key(r, h)) else {}
 def ears_for(r, h, owned):
     """Ears of the game for a Miqo'te. owned: files that the mod replaces; ears that use them would be drawn with its own pictures."""
     return next(([m.copy() for m in e[0]] for n in (h, *range(1, 13)) if (e := _game_ears(r, n)) and not e[1] & set(owned)), [])
 
 
-def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=(), colour=('strands', False), dyeable=lambda new, old: False):
+def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=(), colour=('strands', False), dyeable=lambda new, old: False, ears=True):
     """raw: model of race a, hairstyle h. Returns (model for race b, [(material needed, material of the mod it copies)], skeleton needed or None, notes). number: new number of the hairstyle, the same by default. length: 1 is the usual one for this race. no_ears: those of the Miqo'te do not go to the other races. ops: corrections made by hand, see retouch.py. owned: files that the mod replaces. colour: place of the second colour, see dye.py; its materials are added to the list. dyeable: can this material, copied from that one, take it?"""
     n = number or h; meshes, extra = mdl.read(raw); notes = {}
     if no_ears and a in CATS and b not in CATS: meshes = without_ears(meshes)
+    if not [m for m in meshes if m.vc]: raise ValueError(txt('Nothing remains of this hairstyle: keep at least one strand.'))
     wanted = []; P = [m.P for m in meshes]; Q = []; every = sorted({o for m in meshes for o in m.bones if o.startswith('j_ex_')})
     for m in meshes:
         W = m.weights(); q, L = races.move(m.P, W, m.bones, a, b) if m.vc and m.bones else (m.P, np.tile(np.eye(3), (m.vc, 1, 1))); Q.append(q)
@@ -137,13 +143,14 @@ def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=
                 notes['still'] = every
                 for m in meshes:
                     if m.vc and set(m.bones) & set(every):
-                        W = m.weights(); keep = [o for o in m.bones if o not in every]; names = keep if 'j_kao' in keep else [*keep, 'j_kao']; V = np.zeros((m.vc, len(names))); V[:, :len(keep)] = W[:, [m.bones.index(o) for o in keep]]; V[:, names.index('j_kao')] += W[:, [m.bones.index(o) for o in m.bones if o in every]].sum(1); m.set_weights(names, V)
-    if b in CATS and a not in CATS:       # their material goes into the pack: the game may not find the one of another hairstyle
+                        W = m.weights(); keep = [o for o in m.bones if o not in every]; names = keep if 'j_kao' in keep else [*keep, 'j_kao']; V = np.zeros((m.vc, len(names))); V[:, :len(keep)] = W[:, [m.bones.index(o) for o in keep]]; V[:, names.index('j_kao')] += W[:, [m.bones.index(x) for x in m.bones if x in every]].sum(1); m.set_weights(names, V)
+    if b in CATS and a not in CATS and ears:       # their material goes into the pack: the game may not find the one of another hairstyle
         own = races.owner(b, n); l = ears_for(b, n, owned); mats = list(dict.fromkeys(m.mat for m in l)); wanted += [(f'chara/human/c{own}/obj/hair/h{n:04}/material/v0001/mt_c{own}h{n:04}_{EARS}{i}.mtrl', x) for i, x in enumerate(mats)]
         for m in l: m.mat = f'/mt_c{own}h{n:04}_{EARS}{mats.index(m.mat)}.mtrl'
         meshes += l
-    meshes, dyes = _corrected(meshes, b, n, ops, colour, dyeable, dict(wanted))
-    return mdl.write([m for m in meshes if m.vc], extra['bonebb']), [w for w in wanted if w[0] != w[1]] + dyes, skeleton, notes
+    meshes, dyes = _corrected(meshes, b, n, ops, colour, dyeable, dict(wanted)); kept = [m for m in meshes if m.vc]
+    if not kept: raise ValueError(txt('Nothing remains of this hairstyle: keep at least one strand.'))
+    return mdl.write(kept, extra['bonebb']), [w for w in wanted if w[0] != w[1]] + dyes, skeleton, notes
 def place_of(mat, r, n):
     """Full path of a material. r, n: race and number of the model."""
     k = MATERIAL.match(mat); return f'chara/human/c{k[1]}/obj/hair/h{k[2]}/material/v0001{mat}' if k else mat.lstrip('/')
@@ -164,4 +171,6 @@ def adjust(raw, b, h, length=None, ops=(), colour=('strands', False), dyeable=la
     if length not in (None, 1):
         for m in meshes:
             if m.vc: m.set(0, shorten(m.P, b, length))
-    meshes, dyes = _corrected(meshes, b, h, ops, colour, dyeable, {}); return mdl.write([m for m in meshes if m.vc], extra['bonebb']), dyes
+    meshes, dyes = _corrected(meshes, b, h, ops, colour, dyeable, {}); kept = [m for m in meshes if m.vc]
+    if not kept: raise ValueError(txt('Nothing remains of this hairstyle: keep at least one strand.'))
+    return mdl.write(kept, extra['bonebb']), dyes

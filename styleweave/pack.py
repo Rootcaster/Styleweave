@@ -1,14 +1,9 @@
 """The mod that is open, as the shared library expects it."""
-from zipfile import ZipFile
-from . import mod
+from . import mod, ttmp
 from .mod import FOLDER, carriers, norm
 from .language import txt
 NAMES = {}
-
-
-def packs_inside(f):
-    """Packs in a .zip, without unpacking anything. [None]: the .zip is itself a pack."""
-    with ZipFile(f) as z: return [None] if 'meta.json' in {norm(n) for n in z.namelist()} else mod.packs_in(z)
+packs_inside = ttmp.packs_inside
 
 
 class Pack(mod.Mod):

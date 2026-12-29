@@ -1,13 +1,13 @@
-"""Read a mod (a .pmp, a .zip containing one, or a mod installed in Penumbra), tell what it changes on a character, and write it again with additions. Everything else is kept as it is."""
-import copy, hashlib, io, json, os, re, shutil, tempfile, uuid
+"""Read a mod (a .pmp, a .ttmp2, a .zip containing one, or a mod installed in Penumbra), tell what it changes on a character, and write it again with additions. Everything else is kept as it is."""
+import copy, hashlib, json, os, re, shutil, tempfile, uuid
 from functools import lru_cache
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
-from . import dye, hair, lamp, makeup, races, retouch, skin, sqpack, tex, textures
+from . import dye, hair, lamp, makeup, mdl, races, retouch, skin, sqpack, tex, textures, updates
 from .language import txt
 norm = lambda n: n.replace('\\', '/').lower()
-FOLDER = 'styleweave/'
+FOLDER = f'{updates.NAME.lower()}/'
 FACE = re.compile(r'^chara/human/c(\d{4})/obj/face/f(\d{4})/texture/c\1f\2_fac_(base|norm|mask)\.tex$')
 FACE_MATERIAL = re.compile(r'^chara/human/c(\d{4})/obj/face/f(\d{4})/material/mt_c\1f\2_fac_a\.mtrl$')
 PAINT = re.compile(r'^chara/common/texture/decal_(face|equip)/(-?_?decal_\d+)\.tex$')
@@ -18,23 +18,42 @@ def carriers(g):
     return g.get('Containers') if g.get('Type') == 'Combining' and g.get('Containers') else g.get('Options') or []
 
 
-def packs_in(z): return [n for n in z.namelist() if norm(n).endswith('.pmp') and not norm(n).split('/')[-1].startswith('._')]
+def packs_in(z): return [n for n in z.namelist() if norm(n).endswith(('.pmp', '.ttmp2', '.ttmp')) and '__macosx' not in norm(n).split('/') and not norm(n).split('/')[-1].startswith('._')]
 
 
 class Folder:
     def __init__(self, f): self.f = Path(f); self.names = [str(p.relative_to(self.f)).replace(os.sep, '/') for p in self.f.rglob('*') if p.is_file()]
     def namelist(self): return self.names
+    def open(self, n): return open(self.f / n, 'rb')
     def read(self, n): return (self.f / n).read_bytes()
+    def close(self): pass
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+
+
+def _open_mod(f):
+    if f.is_dir(): return Folder(f)
+    z = ZipFile(f); names = set(z.namelist())
+    if 'TTMPL.mpl' in names and 'TTMPD.mpd' in names:
+        from . import ttmp
+        with z: return ttmp.unpack(z)
+    return z
 
 
 class Mod:
     def __init__(self, path, member=None):
         """member: the pack to read in a .zip that contains several."""
-        f = self.path = Path(path); z = Folder(f) if f.is_dir() else ZipFile(f)
+        f = self.path = Path(path); z = _open_mod(f)
         if 'meta.json' not in {norm(n) for n in z.namelist()}:
             inside = packs_in(z)
             if not inside: raise ValueError(txt('This file is not a Penumbra pack (.pmp).'))
-            z = ZipFile(io.BytesIO(z.read(member if member in inside else inside[0])))
+            from io import BytesIO
+            chosen = member if member in inside else inside[0]
+            with z:
+                z = ZipFile(BytesIO(z.read(chosen)))
+                if {'TTMPL.mpl', 'TTMPD.mpd'} <= set(z.namelist()):
+                    from . import ttmp
+                    with z: z = ttmp.unpack(z)
         self.z = z; self.names = {norm(n): n for n in z.namelist()}; js = lambda n: json.loads(z.read(self.names[n]).decode('utf-8-sig')); self.meta = js('meta.json'); self.version = 4 if self.meta.get('FileVersion') == 4 else 3
         if self.version == 4: self.always = self.meta.get('DefaultData') or {}; self.groups = self.meta.get('Groups') or []
         else: self.group_files = [n for n in sorted(self.names) if re.fullmatch(r'group_[^/]+\.json', n)]; self.always = js('default_mod.json') if 'default_mod.json' in self.names else {}; self.groups = [js(n) for n in self.group_files]
@@ -107,7 +126,7 @@ class Mod:
                 if self.version == 4: js('meta.json', {**meta, 'Identifier': str(uuid.uuid4()), 'DefaultData': self.always, 'Groups': self.groups})
                 else:
                     js('meta.json', meta); js('default_mod.json', self.always)
-                    for i, g in enumerate(self.groups): js(self.group_files[i] if i < len(self.group_files) else f'group_{i + 1:03}_styleweave.json', g)
+                    for i, g in enumerate(self.groups): js(self.group_files[i] if i < len(self.group_files) else f'group_{i + 1:03}_{updates.NAME.lower()}.json', g)
             if os.name != 'nt': os.chmod(tmp, 0o644)
             try: os.link(tmp, dest)       # fails if the file appeared in the meantime
             except FileExistsError: raise ValueError(txt('This file already exists. Choose another name: a pack is never replaced.')) from None
@@ -123,15 +142,31 @@ def _by_race(g):
     sets = [{m[1] for k in o.get('Files') or {} if (m := hair.KEY.match(norm(k)))} for o in carriers(g)]; sets = [s for s in sets if s]; return g.get('Type') in ('Multi', 'Single') and len(sets) > 1 and sum(map(len, sets)) == len(set().union(*sets))
 
 
+def hide_viera_ears(mod, who):
+    """The ears of the Viera are models apart, the same for every hairstyle: they are shrunk to nothing inside the head."""
+    files = {}
+    for r in who:
+        for z in range(1, 21):
+            k = f'chara/human/c{r}/obj/zear/z{z:04}/model/c{r}z{z:04}_zer.mdl'
+            if not races.exists(k): continue
+            l, extra = mdl.read(sqpack.read(k)); l = [m for m in l if m.vc]
+            for m in l: m.base, m.delta, m.keys = m.base[:0], m.delta[:0], []; m.set(0, np.tile(m.P.mean(0) * [0, 0, 0] + [0, m.P[:, 1].min(), 0], (m.vc, 1)))
+            files[k] = mod.put(mdl.write(l, extra['bonebb']), k.split('/')[-1])
+    return files
+def ears_group(mod, viera):
+    """An option of the pack: ears from another mod may already take care of it. Nothing for the Miqo'te: their ears are left out of the hairstyle, and their faces are never touched, since the one the player uses may come from another mod."""
+    if viera: mod.group(txt('Ears removed'), [mod.option(txt('Viera: Vanilla ears'), hide_viera_ears(mod, viera))])
+
+
 quiet = lambda t: None
-def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None, colour=('strands', False)):
+def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None, colour=('strands', False), ears=True):
     """Hairstyle h, made for race a, also given to the races of targets. Returns the notes of each conversion."""
     notes = {}; done = {}; at = [(g, o, n) for g, o, k, n in mod.files() if k == hair.key(a, h)]; owned = {k: n for _, _, k, n in mod.files()}; can = lambda new, old: dye.of_hair(material(mod, owned, new, old)[1]); dyes = []
     for b in targets:
         every = []; say(txt(races.RACES[b]))
         for g, o, n in at:
-            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()), colour, can)
-            raw, wanted, skeleton, notes[b] = done[n, b]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl')}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; ears = [w for w in wanted if f'_{hair.EARS}' in w[0] and not dye.NAME.search(w[0])]; new.update({p: mod.put(sqpack.read(q), p.split('/')[-1]) for p, q in ears}); every += [w for w in wanted if w not in every and w not in ears and not dye.NAME.search(w[0])]; dyes += [w for w in wanted if dye.NAME.search(w[0])]
+            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()), colour, can, ears=ears)
+            raw, wanted, skeleton, notes[b] = done[n, b]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl')}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; added_ears = [w for w in wanted if f'_{hair.EARS}' in w[0] and not dye.NAME.search(w[0])]; new.update({p: mod.put(sqpack.read(q), p.split('/')[-1]) for p, q in added_ears}); every += [w for w in wanted if w not in every and w not in added_ears and not dye.NAME.search(w[0])]; dyes += [w for w in wanted if dye.NAME.search(w[0])]
             if g and _by_race(g):
                 name = races.RACES[b]; there = next((x for x in g['Options'] if x['Name'] == name), None)
                 if there: continue

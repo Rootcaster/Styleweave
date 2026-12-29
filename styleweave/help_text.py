@@ -1,7 +1,7 @@
 """One-page guide, in the order of the work."""
 from .language import txt
 GUIDE = (
-    ('Which mod to open', 'Styleweave reads .pmp and .zip files, and the mods already installed in Penumbra. It finds their hairstyles, their makeup (skin of the face) and their tattoos (skin of the body).',
+    ('Which mod to open', 'Styleweave reads .pmp, .ttmp2 and .zip files, and the mods already installed in Penumbra. It finds their hairstyles, their makeup (skin of the face) and their tattoos (skin of the body).',
      'For tattoos, the body the mod is made for and the one you want must both be installed in Penumbra. Only the bodies found there are listed.'),
     ('Choosing the races', 'Below the preview, check the races, faces or bodies that should also get it. Women and men can share everything.', 'For a hairstyle, you can also change the races already in the mod, without adding any.',
      'Click a name to see it. The original is on the left, the result on the right. Drag with the left button to turn, use the wheel to come closer.'),

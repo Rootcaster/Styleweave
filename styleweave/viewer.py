@@ -8,7 +8,7 @@ from . import own, renderer
 BACKDROP = (.177, .184, .235)
 
 
-RUB = 'smooth_brush', *own.BRUSHES       # brushes that follow the mouse on the fabric
+RUB = 'smooth_brush', 'restore_brush', *own.BRUSHES       # brushes that follow the mouse on the fabric
 
 
 def brush_cursor(ratio=1.):

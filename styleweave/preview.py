@@ -2,9 +2,17 @@
 from functools import lru_cache
 import numpy as np
 from PIL import Image
-from . import dye, geo, hair, makeup, mdl, mod, races, retouch, skin, sqpack, textures
+from . import dye, geo, hair, makeup, mdl, races, retouch, skin, sqpack, textures
 from .renderer import RenderItem
 DUMMY = 186, 176, 168; CLOTH = .30, .32, .36; IRIS = .24, .38, .46; HAIR = 128, 92, 66; SECOND = 205, 74, 120; SIDE = 1024
+PALETTES = (
+    ('chestnut', 'Chestnut', (128, 92, 66), (205, 74, 120)),
+    ('black', 'Jet black', (30, 30, 34), (190, 58, 72)),
+    ('blonde', 'Blonde', (218, 192, 132), (120, 82, 54)),
+    ('white', 'Snow white', (236, 236, 240), (96, 150, 220)),
+    ('silver', 'Silver & violet', (175, 180, 192), (156, 92, 205)),
+)
+_COLOURS = {k: (h, s) for k, _, h, s in PALETTES}
 _flat = lambda n=4: np.full((n, n, 4), (128, 128, 200, 255), 'u1')
 
 
@@ -37,13 +45,16 @@ def _head_size(r):
     P = np.concatenate([m.P for m in races.face(r, races.face_numbers(r)[0])[0]]); eyes = np.concatenate([m.P for m in races.face(r, races.face_numbers(r)[0])[1]])[:, 1].mean(); top = P[:, 1].max(); return np.array([0, eyes, P[:, 2].mean()]), max(top - eyes, .05) * 2
 
 
-def _strands(read, mat, c=dye.OWN):
+def _strands(read, mat, c=dye.OWN, hair_rgb=HAIR, second_rgb=SECOND):
     """Colour and holes of the strands. c: amount of second colour, see dye.py. read: content of a file of the mod or of the game."""
     k = hair.MATERIAL.match(mat); raw = read(f'chara/human/c{k[1]}/obj/hair/h{k[2]}/material/v0001{mat}' if k else mat)
     if not raw: return None
     maps = textures.material(raw)[2]; n = maps.get(textures.NORMAL) and read(maps[textures.NORMAL])
     if not n: return None
-    n = _picture(np.asarray(textures.decode(n, SIDE))); a = np.empty_like(n); much = dye.level(n[..., 2:3], c) / 255. if dye.of_hair(raw) else 0; a[..., :3] = np.add(HAIR, 0) * (1 - much) + np.add(SECOND, 0) * much; light = .8 + .4 * (n[..., 1:2] / 255.); a[..., :3] = np.clip(a[..., :3] * light, 0, 255); a[..., 3] = n[..., 3]; relief = np.full_like(n, 128); relief[..., :2] = n[..., :2]; relief[..., 2] = 120; return textures.Texture(a, relief, False, False)
+    n = _picture(np.asarray(textures.decode(n, SIDE))); a = np.empty_like(n); much = dye.level(n[..., 2:3], c) / 255. if dye.of_hair(raw) else 0; a[..., :3] = np.add(hair_rgb, 0) * (1 - much) + np.add(second_rgb, 0) * much
+    mask = maps.get(textures.MASK) and read(maps[textures.MASK]); mask = _picture(np.asarray(textures.decode(mask, SIDE))) if mask else None
+    light = .45 + .9 * (mask[..., 3:] / 255.) if mask is not None and mask.shape == n.shape else .8 + .4 * (n[..., 1:2] / 255.)
+    a[..., :3] = np.clip(a[..., :3] * light, 0, 255); a[..., 3] = n[..., 3]; relief = np.full_like(n, 128); relief[..., :2] = n[..., :2]; relief[..., 2] = 120; return textures.Texture(a, relief, False, False)
 
 
 def place(kind, t):
@@ -61,12 +72,14 @@ def _named(items, name):
 
 class Hairstyle:
     """Hairstyle h of race a on race b (a: as the mod made it), above a plain dummy. m: the mod."""
-    def __init__(self, m, h, file, a, b, length=None, no_ears=True, colour='strands', swap=False):
+    def __init__(self, m, h, file, a, b, length=None, no_ears=True, colour='strands', swap=False, ears=True, palette='chestnut'):
+        if isinstance(colour, tuple): colour, swap = colour
         first = {}
         for _, _, k, n in m.files(): first.setdefault(k, n)
-        raw, wanted = (hair.adjust(m.read(file), b, h, length)[0] if length not in (None, 1) else m.read(file), []) if a == b else hair.convert(m.read(file), a, b, h, None, length, no_ears, first)[:2]; back = {new: old for new, old in wanted}
+        raw, wanted = (hair.adjust(m.read(file), b, h, length)[0] if length not in (None, 1) else m.read(file), []) if a == b else hair.convert(m.read(file), a, b, h, None, length, no_ears, first, ears=ears)[:2]; back = {new: old for new, old in wanted}
         def read(p): p = p.lower(); p = back.get(p, p); return m.read(first[p]) if p in first else sqpack.read(p)
-        self.b = b; self.meshes = [x for x in mdl.read(raw)[0] if x.vc]; self.colour = colour, swap; self.takes = [dye.of_hair(read(hair.place_of(x.mat, b, h)) or b'') for x in self.meshes]; self.texture = lru_cache(None)(lambda mat, c: _strands(read, mat, c)); self.cloth = None
+        self.hair_rgb, second_rgb = _COLOURS.get(palette, (HAIR, SECOND))
+        self.b = b; self.meshes = [x for x in mdl.read(raw)[0] if x.vc]; self.colour = colour, swap; self.takes = [dye.of_hair(read(hair.place_of(x.mat, b, h)) or b'') for x in self.meshes]; self.texture = lru_cache(None)(lambda mat, c: _strands(read, mat, c, self.hair_rgb, second_rgb)); self.cloth = None
     def corrected(self, ops):
         """(points, triangles that remain), all meshes together."""
         if self.cloth is None: self.cloth = retouch.Hair([(x.P, x.tris) for x in self.meshes], self.b, np.concatenate([retouch._ear_points(x) if self.b in hair.CATS else np.zeros(x.vc, bool) for x in self.meshes]) if self.meshes else None); self.welds = [geo.weld_vertices(x.P) for x in self.meshes]
@@ -76,7 +89,7 @@ class Hairstyle:
         c, s = place('hair', self.b); r = []
         for x, w, (Q, k), much in zip(self.meshes, self.welds, self.cloth.parts(P, kept), self.cloth.dyed(touched, *self.colour, self.takes)):
             at, N, UV = (Q - c) / s, geo.normals_of(Q, x.tris, w), np.mod(x.UV, 1.0000001)
-            for d in np.unique(much[k]).tolist(): t = self.texture(x.mat, d); r.append(RenderItem(at, x.tris[k & (much == d)], N, tuple(v / 255 for v in HAIR), UV=UV if t else None, texture=t))
+            for d in np.unique(much[k]).tolist(): t = self.texture(x.mat, d); r.append(RenderItem(at, x.tris[k & (much == d)], N, tuple(v / 255 for v in self.hair_rgb), UV=UV if t else None, texture=t))
         return _named(r, 'hair')
     def items(self, ops=()):
         P, kept = self.corrected(ops); self.state = P, kept, tuple(self.cloth.touched); below = [RenderItem(i.P, i.T, i.N, i.colour) for i in _below(self.b)]; return _named(_placed(head(self.b, races.face_numbers(self.b)[0]) + below, *place('hair', self.b)), 'skin') + self.strands(*self.state)

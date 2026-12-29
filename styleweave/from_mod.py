@@ -4,11 +4,12 @@ from .widgets import *
 from . import pack as packs, toggles
 from .bodies import JEWELS, PLACES
 from .pack import NAMES, Pack
+ARCHIVES = '.pmp', '.zip', '.ttmp2', '.ttmp'
 
 
 @lru_cache(maxsize=256)
 def listed_packs(f, modified, size):
-    """Packs of a .zip, read again only if the file changed."""
+    """Packs of an archive, read again only if the file changed."""
     return packs.packs_inside(f)
 def read_pack(f, member=None):
     p = Pack(f, member); [p.garments(k) for k in p.options]; return p       # compared here, in the background
@@ -16,12 +17,12 @@ def read_pack(f, member=None):
 
 class FromMod:
     # ----- filled by each program
-    def _home_buttons(self): return []       # below the sections
+    def _home_buttons(self): return [make_button('Mods installed in Penumbra', self.show_installed), make_button('Open a mod folder…', self.choose_mod_folder)]
     def _build_goal(self): raise NotImplementedError       # card of the new bodies, on the right of the variants
     def fill_goal(self): pass       # for the mod that has just been read
     def show_bases(self): pass       # below the variants
     def goal(self): raise NotImplementedError       # what to convert to
-    def open_file(self, f): self.load_mod(str(f)) if f.suffix != '.json' or f.parent != config.PROJECTS.resolve() else super().open_file(f)
+    def open_file(self, f): self.load_mod(str(f)) if f.is_dir() or f.suffix != '.json' or f.parent != config.PROJECTS.resolve() else super().open_file(f)
 
     # ----- library
     def start(self): super().start(); self.setAcceptDrops(True)
@@ -69,7 +70,7 @@ class FromMod:
         motto.setMinimumHeight(2 * motto.fontMetrics().lineSpacing())       # one or two lines: the buttons below stay in place
         motto.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         rail = page(column(row(icon,label(NAME,'brand',False),None), motto,
-            launch, label(txt('Or drop a PMP or ZIP file into this window.'), 's'),
+            launch, label(txt('Or drop a PMP, TTMP2, ZIP or mod folder into this window.'), 's'),
             *nav, *self._home_buttons(), None, make_button('Settings',lambda: self.go_to(self.p_setup)),
             row(make_button('Help',self.help_text),make_button('About',self.about)),
             self.language_menu(), label(version_text(), 's', False), margin=20,gap=14))
@@ -83,33 +84,47 @@ class FromMod:
         QShortcut(QKeySequence.Open,w,self.choose_mod).setContext(Qt.WidgetWithChildrenShortcut)
 
     def fill_home(self): self.list_files()
+    def show_installed(self):
+        m = config.read_data().get('mods') or config.guess_folders()[0]
+        if not m or not Path(m).is_dir(): return self.show_error(txt('Your Penumbra mod folder was not found. Choose it in the settings.'))
+        self.library.setCurrentIndex(0); self.sections.button(0).setChecked(True)
+        if self.keep_settings(last_folder=m): self.list_files()
     def choose_folder(self):
         folder = QFileDialog.getExistingDirectory(self,txt('Mods folder'),self.folder.text())
         if folder:
             if self.keep_settings(last_folder=folder): self.list_files()
+    def choose_mod_folder(self):
+        start = config.read_data().get('mods') or config.read_data().get('last_folder') or str(Path.home())
+        folder = QFileDialog.getExistingDirectory(self, txt('Choose a Penumbra mod folder'), start)
+        if not folder: return
+        if not (Path(folder) / 'meta.json').is_file(): return self.show_error(txt('This folder is not a Penumbra mod (meta.json is missing).'))
+        self.load_mod(folder)
 
     def list_files(self):
         root = Path(config.read_data().get('last_folder') or Path.home())
         self.folder.setText(str(root))
         self.files.clear()
         try:
-            found = [f for f in root.iterdir() if f.suffix.lower() in ('.pmp', '.zip')]
+            all_items = list(root.iterdir())
         except OSError:
-            found = []
+            all_items = []
         entries = []
-        for f in found:
+        for f in all_items:
             try:
-                if not f.is_file(): continue
+                if f.is_dir():
+                    if (f / 'meta.json').is_file(): entries.append(((f / 'meta.json').stat(), f, None, f.name, True))
+                    continue
+                if f.suffix.lower() not in ARCHIVES or not f.is_file(): continue
                 stat = f.stat()
-                members = [None] if f.suffix.lower() == '.pmp' else listed_packs(f, stat.st_mtime_ns, stat.st_size)
+                members = [None] if f.suffix.lower() != '.zip' else listed_packs(f, stat.st_mtime_ns, stat.st_size)
             except (OSError, ValueError, *DAMAGED): continue       # not an archive that can be opened
-            entries += [(stat, f, m, f'{m}   ·   {f.name}' if m else f.name if f.suffix.lower() == '.zip' else f.stem) for m in members]
-        key = (lambda e: -e[0].st_mtime,lambda e: e[3].casefold(),lambda e: -e[0].st_size)[self.order.currentIndex()]
-        for stat,f,member,title in sorted(entries,key=key):
+            entries += [(stat, f, m, f'{m}   ·   {f.name}' if m else f.name if f.suffix.lower() == '.zip' else f.stem, False) for m in members]
+        key = (lambda e: -e[0].st_mtime,lambda e: e[3].casefold(),lambda e: (0 if e[4] else -e[0].st_size, e[3].casefold()))[self.order.currentIndex()]
+        for stat,f,member,title,installed in sorted(entries,key=key):
             item = QListWidgetItem(title)
             item.setData(Qt.UserRole,str(f))
             item.setData(Qt.UserRole + 1,member)
-            item.setToolTip(f"{title if member else f.name}   ·   {stat.st_size / 1048576:.1f} {txt('MB')}   ·   {time.strftime('%d/%m/%Y',time.localtime(stat.st_mtime))}")
+            item.setToolTip(txt('Installed in Penumbra') if installed else f"{title if member else f.name}   ·   {stat.st_size / 1048576:.1f} {txt('MB')}   ·   {time.strftime('%d/%m/%Y',time.localtime(stat.st_mtime))}")
             self.files.addItem(item)
         self.filter_files(self.filter.text())
 
@@ -121,7 +136,7 @@ class FromMod:
             if not item.isHidden(): found.append(i)
         self.files.setCurrentRow(found[0] if found else -1)
         self.open_item.setEnabled(bool(found))
-        self.counter.setText(txt('Mods found: {n}', n=len(found)) if found else txt('No mods found in PMP or ZIP files.'))
+        self.counter.setText(txt('Mods found: {n}', n=len(found)) if found else txt('No mods found in this folder.'))
 
     def open_selected(self):
         item = self.files.currentItem()
@@ -129,13 +144,13 @@ class FromMod:
             self.load_mod(item.data(Qt.UserRole), item.data(Qt.UserRole + 1))
 
     def choose_mod(self):
-        f, _ = QFileDialog.getOpenFileName(self, txt('Choose a mod'), config.read_data().get('last_folder', str(Path.home())), txt('Penumbra mods (*.pmp *.zip *.PMP *.ZIP)'))
+        f, _ = QFileDialog.getOpenFileName(self, txt('Choose a mod'), config.read_data().get('last_folder', str(Path.home())), txt('Penumbra or TexTools mods (*.pmp *.zip *.ttmp2 *.ttmp *.PMP *.ZIP *.TTMP2 *.TTMP)'))
         if f: self.load_mod(f)
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls() and self.pages.currentWidget() in (self.p_home, self.p_choices): e.acceptProposedAction()
     def dropEvent(self, e):
-        f = next((u.toLocalFile() for u in e.mimeData().urls() if u.toLocalFile().lower().endswith(('.pmp', '.zip'))), None)
-        QTimer.singleShot(0, lambda: self.load_mod(f) if f else self.show_error(txt('Drop a .pmp or .zip file saved on your computer.')))       # after the drop: the other program is waiting
+        f = next((p for u in e.mimeData().urls() if (p := u.toLocalFile()) and (p.lower().endswith(ARCHIVES) or (Path(p).is_dir() and (Path(p) / 'meta.json').is_file()))), None)
+        QTimer.singleShot(0, lambda f=f: self.load_mod(f) if f else self.show_error(txt('Drop a .pmp, .ttmp2, .zip file or a Penumbra mod folder saved on your computer.')))       # after the drop: the other program is waiting
     def load_mod(self, f, member=None):
         if self.busy: return
         config.remember(last_folder=str(Path(f).parent)); self.run_job(lambda d: read_pack(f, member), self.show_choices, 'Reading the mod')

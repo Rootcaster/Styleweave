@@ -126,7 +126,9 @@ def read(b):
     return out, dict(bonebb=bb, radius=mh[0], bones=bones, attrs=attrs)
 
 def write(meshes, bonebb={}):
-    meshes = [m.with_spares() for m in meshes]; attrs = []; bones = []; mats = []; keys = list(dict.fromkeys(k[0] for m in meshes for k in m.keys)); values = b''; found = {k: [] for k in keys}
+    meshes = [m.with_spares() for m in meshes if m.vc]
+    if not meshes: raise ValueError('Empty model')
+    attrs = []; bones = []; mats = []; keys = list(dict.fromkeys(k[0] for m in meshes for k in m.keys)); values = b''; found = {k: [] for k in keys}
     for m in meshes:
         for _, _, at in m.subs:
             for a in at:
