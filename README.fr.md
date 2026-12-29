@@ -36,13 +36,13 @@ Le programme Windows n’est pas signé : SmartScreen peut afficher un avertisse
 
 1. **Premier lancement.** Vérifie les deux dossiers trouvés par Styleweave : tes mods Penumbra et le jeu.
 2. **Ouvre un mod.** À gauche, Styleweave liste ce qu’il contient.
-3. **Coche les races, les visages ou les corps** qui doivent aussi l’avoir. Ceux qui l’ont déjà ne sont pas dans la liste.
+3. **Coche les races, les visages ou les corps** qui doivent aussi l’avoir. Pour une coiffure, tu peux aussi modifier les races qui l’ont déjà, sans en ajouter.
 4. **Regarde le résultat.** L’original est à gauche, la nouvelle version à droite. Retouche-le si besoin avec les outils de droite : dégage les cheveux des oreilles, ou déplace, agrandis, tourne et efface un maquillage ou un tatouage.
 5. **Exporte le pack** et importe-le dans Penumbra. Active-le à la place du mod d’origine. Donne à un tatouage une priorité plus haute qu’à ton corps.
 
 ## Réglages
 
-- **Coiffures** : longueur sous le menton, pour les races ajoutées. Tu peux aussi donner un autre numéro à la coiffure, par exemple quand deux mods utilisent le même.
+- **Coiffures** : longueur sous le menton, pour les races cochées. La **seconde couleur**, celle des mèches de ton personnage, se place sur une moitié, du milieu aux pointes, ou au pinceau. En jeu, active les mèches. Tu peux aussi donner un autre numéro à la coiffure, par exemple quand deux mods utilisent le même.
 - **Maquillage et tatouages** : intensité du dessin. Seul le dessin est repris, le nouveau visage ou corps garde donc sa propre peau ; une case permet de prendre toute la peau du mod.
 - **Les tatouages qui brillent** gardent leur lueur sur le nouveau corps.
 

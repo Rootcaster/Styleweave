@@ -2,7 +2,7 @@
 import json, os, re, time
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
-from . import config, hair, makeup, mod, races, skin
+from . import config, dye, hair, makeup, mod, races, skin
 from .language import txt
 from .pack import FOLDER, Pack
 _shared = None
@@ -46,7 +46,7 @@ class Project:
     def __init__(self, pack_path, member=None, pack=None):
         self.pack = pack or Pack(pack_path, member); self.pack_path = str(pack_path); self.edits = []; self.pos = 0; self.exports = []; self.file_path = None; self.items = []; found = self.pack.found; self.missing = []
         for h, have in sorted(found['hair'].items()):
-            left = [r for r in races.RACES if r not in have]; self.items.append(Item('hair', f'hair:{h}', sorted(have), [(txt(t), l) for t, w in (('Women', True), ('Men', False)) if (l := [(txt(races.RACES[r]), r) for r in left if races.woman(r) == w])], h))
+            left = [r for r in races.RACES if r not in have]; mine = [(txt(races.RACES[r]), r) for r in races.RACES if r in have]; self.items.append(Item('hair', f'hair:{h}', sorted(have), [(txt('Already in the mod'), mine)] + [(txt(t), l) for t, w in (('Women', True), ('Men', False)) if (l := [(txt(races.RACES[r]), r) for r in left if races.woman(r) == w])], h))
         if found['makeup']: have = sorted(found['makeup']); self.items.append(Item('makeup', 'makeup', have, _faces(have)))
         if found['tattoo']:
             usable = bodies().usable(); have = sorted(x for x in found['tattoo'] if x[0] in usable); self.missing = sorted({x[0] for x in found['tattoo']} - set(usable))
@@ -55,7 +55,7 @@ class Project:
     def item(self, key): return next(i for i in self.items if i.key == key)
 
     # ----- plan: {key: {'to': [targets], 'from': source or None, settings}}
-    USUAL = dict(hair=dict(number=None, length=1., no_ears=True, edits={}), makeup=dict(strength=1., whole=False, side=1, edits={}), tattoo=dict(strength=1., whole=False, side=1, edits={}))
+    USUAL = dict(hair=dict(number=None, length=1., no_ears=True, colour='strands', swap=False, edits={}), makeup=dict(strength=1., whole=False, side=1, edits={}), tattoo=dict(strength=1., whole=False, side=1, edits={}))
     @property
     def plan(self): return self.edits[self.pos - 1]['plan'] if self.pos else {}
     def of(self, item): return {'to': [], 'from': None, **self.USUAL[item.kind], **self.plan.get(item.key, {})}
@@ -68,14 +68,17 @@ class Project:
     def redo(self):
         if self.pos < len(self.edits): self.pos += 1; return True
     def chosen(self): return sum(len(self.of(i)['to']) for i in self.items)
-    def changes(self): return self.chosen() or any(self.of(i).get('number') for i in self.items)
+    def touched(self, item, t):
+        """Does this target change something? A race that the mod already has can be checked and left as it is."""
+        o = self.of(item); return item.kind != 'hair' or t not in item.sources or o['length'] != 1 or bool(o['edits'].get(t)) or not dye.plain(o['colour'], o['swap'], ())
+    def changes(self): return any(self.touched(i, t) for i in self.items for t in self.of(i)['to']) or any(self.of(i).get('number') for i in self.items)
 
     # ----- where a target comes from
     def source(self, item, target):
         """The source chosen by the user, or the closest one."""
+        if item.kind == 'hair' and target in item.sources: return target
         s = self.of(item)['from']
         if s is not None: return tuple(s) if isinstance(s, list) else s
-        if target in item.sources: return target
         if item.kind == 'makeup': return mod.nearest_face(item.sources, target)
         if item.kind == 'tattoo': return mod.nearest_skin(item.sources, target)
         return min(item.sources, key=lambda r: (races.woman(r) != races.woman(target), target not in hair.CATS and (r in hair.CATS) == self.of(item)['no_ears'], races.FAMILY(r) != races.FAMILY(target), r))
@@ -109,21 +112,24 @@ class Project:
     # ----- pack
     def export_pack(self, dest, say=lambda x: None):
         """Everything of the mod, with what was asked for. self.notes: what the user should know."""
-        if not self.changes(): raise ValueError(txt('Choose at least one race, face or body on the right.'))
+        if not self.changes(): raise ValueError(txt('Nothing changes yet: check a race, a face or a body below the preview, or correct the hairstyle.'))
         m = Pack(self.pack_path, self.pack.internal); total = self.chosen() + 1; n = 0; self.notes = []
         def step(t):
             nonlocal n; n += 1; say(t)
             if hasattr(say, 'fraction'): say.fraction = min(n / total, .98)
         for i in self.items:
-            o = self.of(i); to = [t for t in i.every() if t in o['to']]; groups = {}
+            o = self.of(i); to = [t for t in i.every() if t in o['to'] and self.touched(i, t)]; groups = {}
             fixes = {t: o['edits'][k] for t in to if (k := t if isinstance(t, str) else json.dumps(t, ensure_ascii=False)) in o['edits']}
+            mine = [t for t in to if i.kind == 'hair' and t in i.sources]; to = [t for t in to if t not in mine]
             for t in to: groups.setdefault(self.source(i, t), []).append(t)
             if i.kind == 'hair':
                 h = i.number
                 if o['number'] and o['number'] != h: mod.renumber(m, h, o['number']); h = o['number']
+                colour = o['colour'], o['swap']
                 for a, l in groups.items():
-                    still = [t for t, x in mod.add_races(m, h, a, l, o['length'], step, o['no_ears'], fixes).items() if 'still' in x]
+                    still = [t for t, x in mod.add_races(m, h, a, l, o['length'], step, o['no_ears'], fixes, colour).items() if 'still' in x]
                     if still: self.notes.append(txt('{item}: some strands will not move on their own for {races}, which do not have their bones in the game.', item=i.title(), races=', '.join(txt(races.RACES[t]) for t in still)))
+                for t in mine: mod.adjust_race(m, h, t, o['length'], step, fixes.get(t, ()), colour)       # last: the others are made from the original
             elif i.kind == 'makeup':
                 for a, l in groups.items(): mod.add_faces(m, l, a, o['whole'], o['strength'], o['side'], step, fixes)
             else:

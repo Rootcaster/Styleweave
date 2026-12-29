@@ -11,12 +11,15 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 ### Added
 
 - Tools on the right of the preview, for each race, face or body. Hair: clear the ears, lift off the skin, move with the mouse, smooth, erase, remove a strand, move, turn, size and volume. Makeup and tattoos: move, size, turn and erase the drawing.
+- Second colour of the hair (the highlights of the character): on the left or right half, from the middle down, nowhere, or inverted. A colour brush spreads it or takes it off by hand. Beads and ribbons keep their own colours.
+- The races that already have the hairstyle in the mod can be changed too, without adding any.
 - “Copy to the other checked ones”, for the corrections of hairstyles and makeup.
 - A body below the head in the preview of the hairstyles.
 - “Remove the Miqo’te ears”, checked by default: the ears, which are part of the hairstyles of the Miqo’te, do not go to the other races.
-- Ears of the game for the Miqo’te who receive a hairstyle made for another race.
+- Ears of the game for the Miqo’te who receive a hairstyle made for another race. Their material is in the pack.
 - History, on the left of the workshop: click a step to go back to it, or to restore it.
 - “Reuse values”: a tool can start from the values of its last correction.
+- The mouse pointer becomes a brush while a brush is used.
 
 ### Changed
 
@@ -27,6 +30,7 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 ### Fixed
 
 - The “Taken from” list was ignored, for hairstyles and makeup.
+- Some hairstyles lost their pictures when they were moved to another number.
 
 ## [0.1.0] - 2026-12-28
 

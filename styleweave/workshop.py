@@ -20,6 +20,7 @@ class Choices(QWidget):
     def point(self, t): [n.setChecked(x == t) for x, n in self.names.items()]; self.pointed.emit(t)
     def check(self, l, on):
         self.quiet = True; [self.boxes[t].setChecked(on) for t in l]; self.quiet = False; self._sum(); self.changed.emit()
+    def tick(self, t): self.quiet = True; self.boxes[t].setChecked(True); self.quiet = False; self._sum()
     def all(self, l, h): self.check([t for _, t in l], not all(self.boxes[t].isChecked() for _, t in l))
     def _one(self, t):
         if not self.quiet: self._sum(); self.changed.emit()
@@ -70,13 +71,13 @@ class Workshop:
         elif o == 'volume': number('Distance', 'v', -30, 30, 0, 'mm', .5)
         elif o == 'grow': number('Size', 'v', -70, 150, 0, '%')
         elif o == 'spin': number('Angle', 'v', -180, 180, 0, '°')
-        elif o in retouch.RUBBED: number('Strength', 'v', 10, 100, 60 if o == 'smooth' else 100, '%', 5) if o == 'smooth' or self.on_skin() else None
+        elif o in retouch.RUBBED: number('Strength', 'v', 10, 100, 60 if o == 'smooth' else 100, '%', 5) if o in ('smooth', 'dye') or self.on_skin() else None; o == 'dye' and box('Take the second colour off', 'off', False)
         spots = o in ('move', 'turn', 'size', 'volume', 'grow', 'spin')
         if spots:
             always = i.kind == 'tattoo' or o in ('grow', 'spin')
             if not always: box('Only around the clicked point', 'local', False)
             self.always = always
-        if spots or o in ('drag', *retouch.RUBBED): number('Radius', 'r', .3, 40, dict(erase=1, smooth=3).get(o, 5 if i.kind != 'makeup' else 2), 'cm', .1); self.radius = self.inputs['r']
+        if spots or o in ('drag', *retouch.RUBBED): number('Radius', 'r', .3, 40, dict(erase=1, smooth=3, dye=1.5).get(o, 5 if i.kind != 'makeup' else 2), 'cm', .1); self.radius = self.inputs['r']
         if o not in ('ears', 'skull'):
             if self.shared_sides(): self.tools.addWidget(label('Both sides share the same picture: they change together.', 's'))
             else: box('Do the same on the other side', 'mirror', False)
@@ -118,6 +119,7 @@ class Workshop:
         if 'v' in c: r['amount'] = c['v'].value()
         elif o == 'erase': r['amount'] = 100.
         elif 0 in c: r['amount'] = [c[k].value() for k in range(3)]
+        if 'off' in c and c['off'].isChecked(): r['off'] = True
         if 'side' in c: r['side'] = c['side'].currentData()
         if o in ('move', 'turn', 'size', 'volume', 'grow', 'spin'):
             if self.always or c['local'].isChecked():
@@ -139,7 +141,12 @@ class Workshop:
     def keep_fixes(self, l, what):
         e = dict(self.p.of(self.item)['edits']); e.pop(key_of(self.target), None)
         if l: e[key_of(self.target)] = l
-        self.trial = None; self.record(what, edits=e); self.show_tools() if self.tool is None else None; self.show_target()
+        self.trial = None; self.record(what, edits=e, **self.with_target()); self.show_tools() if self.tool is None else None; self.show_target()
+    def with_target(self):
+        """The race that is changed gets checked: what is not checked does not go to the pack."""
+        to, t = self.p.of(self.item)['to'], self.target
+        if not t or t in to: return {}
+        self.choices.tick(t); return dict(to=[*to, t])
     def copy_fixes(self):
         i, t = self.item, self.target; race = lambda x: x if i.kind == 'hair' else x[0]; e = dict(self.p.of(i)['edits']); to = [x for x in self.p.of(i)['to'] if x != t]
         for x in to: e[key_of(x)] = retouch.for_race(self.fixes(), race(t), race(x))
@@ -162,7 +169,7 @@ class Workshop:
     def _follow(self, op):
         s = self._live()
         if s is None: return
-        P, kept = s.state; self.v2.display(l := [x for x in self.v2.render_items if x.name != 'hair'] + s.strands(*s.cloth.moved(P, op, kept)), [x.name for x in l])
+        P, kept, touched = s.state; new = s.strands(P, kept, [*touched, s.cloth.rubbed(P, op)]) if op['tool'] == 'dye' else s.strands(*s.cloth.moved(P, op, kept), touched); self.v2.display(l := [x for x in self.v2.render_items if x.name != 'hair'] + new, [x.name for x in l])
     def pull(self, grabbing, way, last):
         if self.tool != 'drag' or not self.target or 'r' not in self.inputs: return
         way = self._real(way, True); op = self.made(at=np.round(self._real(grabbing[2]), 5).tolist(), amount=np.round(way, 6).tolist())

@@ -36,13 +36,13 @@ The Windows program is not signed, so SmartScreen may warn you.
 
 1. **First start.** Check the two folders Styleweave found: your Penumbra mods and the game.
 2. **Open a mod.** On the left, Styleweave lists what it contains.
-3. **Check the races, faces or bodies** that should also get it. Those that already have it are not listed.
+3. **Check the races, faces or bodies** that should also get it. For a hairstyle, you can also change the races that already have it, without adding any.
 4. **Look at the result.** The original is on the left, the new version on the right. Correct it with the tools on the right if needed: move the hair out of the ears, or move, resize, turn and erase a makeup or a tattoo.
 5. **Export the pack** and import it into Penumbra. Enable it instead of the original mod. Give a tattoo a higher priority than your body.
 
 ## Settings
 
-- **Hairstyles**: length below the chin, for the races you add. You can also move the hairstyle to another number, for example when two mods use the same one.
+- **Hairstyles**: length below the chin, for the races you check. The **second colour**, the one of your character’s highlights, goes on one half, from the middle down, or where you paint it with a brush. In the game, switch on the highlights. You can also move the hairstyle to another number, for example when two mods use the same one.
 - **Makeup and tattoos**: strength of the drawing. Only the drawing is taken, so the new face or body keeps its own skin; a box takes all the skin of the mod instead.
 - **Tattoos that glow** keep their glow on the new body.
 

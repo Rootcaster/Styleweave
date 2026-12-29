@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
-from . import hair, lamp, makeup, races, retouch, skin, sqpack, tex, textures
+from . import dye, hair, lamp, makeup, races, retouch, skin, sqpack, tex, textures
 from .language import txt
 norm = lambda n: n.replace('\\', '/').lower()
 FOLDER = 'styleweave/'
@@ -124,14 +124,14 @@ def _by_race(g):
 
 
 quiet = lambda t: None
-def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None):
+def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None, colour=('strands', False)):
     """Hairstyle h, made for race a, also given to the races of targets. Returns the notes of each conversion."""
-    notes = {}; done = {}; at = [(g, o, n) for g, o, k, n in mod.files() if k == hair.key(a, h)]; owned = {k: n for _, _, k, n in mod.files()}
+    notes = {}; done = {}; at = [(g, o, n) for g, o, k, n in mod.files() if k == hair.key(a, h)]; owned = {k: n for _, _, k, n in mod.files()}; can = lambda new, old: dye.of_hair(material(mod, owned, new, old)[1]); dyes = []
     for b in targets:
         every = []; say(txt(races.RACES[b]))
         for g, o, n in at:
-            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()))
-            raw, wanted, skeleton, notes[b] = done[n, b]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl')}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; every += [w for w in wanted if w not in every]
+            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()), colour, can)
+            raw, wanted, skeleton, notes[b] = done[n, b]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl')}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; ears = [w for w in wanted if f'_{hair.EARS}' in w[0] and not dye.NAME.search(w[0])]; new.update({p: mod.put(sqpack.read(q), p.split('/')[-1]) for p, q in ears}); every += [w for w in wanted if w not in every and w not in ears and not dye.NAME.search(w[0])]; dyes += [w for w in wanted if dye.NAME.search(w[0])]
             if g and _by_race(g):
                 name = races.RACES[b]; there = next((x for x in g['Options'] if x['Name'] == name), None)
                 if there: continue
@@ -142,31 +142,80 @@ def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None
             f = o.get('Files') or {}; low = {norm(k): v for k, v in f.items()}
             for new, old in every:
                 if old in low and new not in owned: f[new] = low[old]
-    return notes
+    add_dyes(mod, owned, dyes, say); return notes
+def adjust_race(mod, h, b, length=None, say=quiet, ops=(), colour=('strands', False)):
+    """Hairstyle h of a race that the mod already has, changed where it is."""
+    say(txt(races.RACES[b])); owned = {k: n for _, _, k, n in mod.files()}; can = lambda new, old: dye.of_hair(material(mod, owned, new, old)[1]); done = {}; at = hair.key(b, h)
+    for _, o in list(mod.options()):
+        for k, v in list((o.get('Files') or {}).items()):
+            n = mod.names.get(norm(v))
+            if norm(k) != at or not n: continue
+            if n not in done: raw, l = hair.adjust(mod.read(n), b, h, length, ops, colour, can); done[n] = mod.put(raw, f'c{b}h{h:04}_hir.mdl'), l
+            o['Files'][k] = done[n][0]
+    add_dyes(mod, owned, [w for _, l in done.values() for w in l], say)
+
+
+# ---------- second colour
+def material(mod, owned, new, old):
+    """(path, content) of the material that the hair would use at new, which is a copy of old when nobody has it."""
+    new, old = norm(new), norm(old)
+    for p in (new, old):
+        if p in owned: return p, mod.read(owned[p])
+    for p in (new, old):
+        if p.startswith('chara/') and (raw := sqpack.read(p)): return p, raw
+    return old, b''
+def add_dyes(mod, owned, wanted, say=quiet):
+    """Materials and pictures of the second colour, beside those that they copy: an option that changes the pictures of the hair keeps working. wanted: [(new material, material that it copies)]"""
+    done = mod.__dict__.setdefault('dyes', {})
+    def beside(p):
+        """[(option, file or None for the one of the game)] that give this path. What the options do not always give is completed for everyone."""
+        l = [(o, n) for _, o, k, n in list(mod.files()) if k == p]; return l if any(o is mod.always for o, _ in l) or not (p.startswith('chara/') and sqpack.read(p)) else [(mod.always, None), *l]
+    def give(o, p, n): o.setdefault('Files', {})[p] = n; [o.setdefault(k, v) for k, v in (('FileSwaps', {}), ('Manipulations', []))]
+    for new, old in dict.fromkeys(wanted):
+        m = dye.NAME.search(new); c = dye.number(m[1]); source = material(mod, owned, dye.NAME.sub('.mtrl', new), old)[0]
+        for o, n in beside(source):
+            raw = mod.read(n) if n else sqpack.read(source)
+            if not dye.of_hair(raw): give(o, new, mod.put(raw, new.split('/')[-1])); continue
+            raw, p, q = dye.material(raw, c); give(o, new, mod.put(raw, new.split('/')[-1]))
+            for o2, n2 in beside(p):
+                if (n2 or p, c) not in done:
+                    say(txt('Second colour')); a = dye.picture(mod.read(n2) if n2 else sqpack.read(p), c)
+                    if a is None: raise ValueError(txt('The second colour cannot be placed on this hairstyle.'))
+                    same = hashlib.md5(a).digest(), a.shape       # options that only place the highlights elsewhere give the same picture
+                    if same not in done: done[same] = mod.put(tex.tex(a), q.split('/')[-1])
+                    done[n2 or p, c] = done[same]
+                give(o2, q, done[n2 or p, c])
 
 
 def renumber(mod, h, n):
     """The whole mod moved from hairstyle h to hairstyle n, for every race it has."""
-    old, new = f'h{h:04}'.encode(), f'h{n:04}'.encode(); seen, bones = {}, {}
+    old, new = f'h{h:04}'.encode(), f'h{n:04}'.encode(); seen, bones, wanted, given = {}, {}, {}, []; owned = {k for _, _, k, _ in mod.files()}
+    def moved(x):       # only the pictures of the mod take the new number; those of the game stay where they are
+        p = x[0].decode('latin-1').lower(); return x[1] + new + x[2].replace(old, new) if {p, '/--'.join(p.rsplit('/', 1))} & owned else x[0]
     for _, o in list(mod.options()):
-        f = o.get('Files') or {}; r = {}
+        f = o.get('Files') or {}; r = {}; before = {}; given.append((r, before))
         for k, v in f.items():
-            m = re.match(r'^(chara/human/c(\d{4})/obj/hair/)h(\d{4})(/.*)$', norm(k)); file = mod.names.get(norm(v)); a = m and m[2]
+            first = norm(k); m = re.match(r'^(chara/human/c(\d{4})/obj/hair/)h(\d{4})(/.*)$', norm(k)); file = mod.names.get(norm(v)); a = m and m[2]
             if m and int(m[3]) == h:
                 k = m[1] + new.decode() + m[4].replace(old.decode(), new.decode())
                 if file and k.endswith('.mdl'):
-                    if (file, a) not in seen: raw, _, bones[a], _ = hair.convert(mod.read(file), a, a, h, n); seen[file, a] = mod.put(raw, f'c{a}h{n:04}_hir.mdl')
+                    if (file, a) not in seen: raw, l, bones[a], _ = hair.convert(mod.read(file), a, a, h, n); wanted.update(l); seen[file, a] = mod.put(raw, f'c{a}h{n:04}_hir.mdl')
                     v = seen[file, a]
             if file and k.endswith('.mtrl'):
-                if file not in seen: b = mod.read(file); c = re.sub(rb'(obj/hair/)' + old + rb'(/texture/c\d{4})' + old, lambda x: x[1] + new + x[2] + new, b); seen[file] = v if b == c else mod.put(c, Path(k).name)
+                if file not in seen: b = mod.read(file); c = re.sub(rb'(chara/human/c\d{4}/obj/hair/)' + old + rb'(/texture/[^\0]+)', moved, b); seen[file] = v if b == c else mod.put(c, Path(k).name)
                 v = seen[file]
-            r[k] = v
+            r[k] = before[first] = v
         o['Files'] = r; known = set()
         for x in o.get('Manipulations') or []:
             q = x.get('Manipulation') or {}
             if x.get('Type') == 'Est' and q.get('Slot') == 'Hair' and q.get('SetId') == h: q['SetId'] = n; known.add((q.get('Gender'), q.get('Race')))
         for k in r:       # the new number may have another skeleton in the game
             if (m := hair.KEY.match(k)) and int(m[2]) == n and bones.get(m[1]) is not None and tuple((w := races.for_penumbra(m[1])).values()) not in known: o['Manipulations'] = [*(o.get('Manipulations') or []), dict(Type='Est', Manipulation=dict(**w, SetId=n, Slot='Hair', Entry=bones[m[1]]))]
+    now = {norm(k) for r, _ in given for k in r}
+    for new, old in wanted.items():       # not the same races share both numbers, and the game has no material of its own there
+        if new in now: continue
+        if old in owned: [r.update({new: before[old]}) for r, before in given if old in before]
+        elif raw := sqpack.read(old): mod.always.setdefault('Files', {})[new] = mod.put(raw, new.split('/')[-1])
 
 
 # ---------- makeup

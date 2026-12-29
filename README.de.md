@@ -36,13 +36,13 @@ Das Windows-Programm ist nicht signiert: SmartScreen zeigt eventuell eine Warnun
 
 1. **Erster Start.** Prüfe die beiden Ordner, die Styleweave gefunden hat: deine Penumbra-Mods und das Spiel.
 2. **Öffne einen Mod.** Links zeigt Styleweave, was er enthält.
-3. **Hak die Völker, Gesichter oder Körper an**, die es auch bekommen sollen. Wer es schon hat, steht nicht in der Liste.
+3. **Hak die Völker, Gesichter oder Körper an**, die es auch bekommen sollen. Bei einer Frisur kannst du auch die Völker ändern, die sie schon haben, ohne neue hinzuzufügen.
 4. **Sieh dir das Ergebnis an.** Links das Original, rechts die neue Version. Pass es bei Bedarf mit den Werkzeugen rechts an: Leg Ohren frei, oder verschieb, vergrößere, dreh und radiere Make-up und Tattoos.
 5. **Exportiere das Paket** und importiere es in Penumbra. Aktiviere es anstelle des ursprünglichen Mods. Gib einem Tattoo eine höhere Priorität als deinem Körper.
 
 ## Einstellungen
 
-- **Frisuren**: Länge unterhalb des Kinns, für die hinzugefügten Völker. Du kannst der Frisur auch eine andere Nummer geben, zum Beispiel wenn zwei Mods dieselbe benutzen.
+- **Frisuren**: Länge unterhalb des Kinns, für die angehakten Völker. Die **zweite Farbe**, die der Strähnchen deines Charakters, kommt auf eine Hälfte, von der Mitte abwärts oder mit dem Pinsel dorthin, wo du willst. Schalte im Spiel die Strähnchen ein. Du kannst der Frisur auch eine andere Nummer geben, zum Beispiel wenn zwei Mods dieselbe benutzen.
 - **Make-up und Tattoos**: Stärke der Zeichnung. Nur die Zeichnung wird übernommen, das neue Gesicht oder der neue Körper behält also seine eigene Haut; mit einem Häkchen übernimmst du die ganze Haut des Mods.
 - **Leuchtende Tattoos** leuchten auch auf dem neuen Körper.
 

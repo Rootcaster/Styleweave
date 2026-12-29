@@ -1,7 +1,7 @@
 """Styleweave window: what is particular to this program. The library comes from from_mod.py, the rest from window.py."""
 from .window import *
 from .from_mod import *
-from . import hair, preview, races, skin
+from . import dye, hair, preview, races, skin
 from .project import Project
 from .workshop import Choices, Workshop, key_of
 
@@ -91,7 +91,7 @@ class MainWindow(Workshop, FromMod, Window):
     # ----- targets and settings
     def fill(self):
         """Lists and settings of the item, as the plan says."""
-        p, i = self.p, self.item; o = p.of(i); chosen = set(o['to']); self.filling = True; at = self.target; names = [i.name(s) for s in i.sources]; self.l_made.setText('\n'.join(names[:18]) + ('\n…' if len(names) > 18 else '')); self.t_targets.setText(txt('Give this hairstyle to') if i.kind == 'hair' else txt('Give this makeup to') if i.kind == 'makeup' else txt('Give this tattoo to')); self.choices.fill(i.targets, chosen, at)
+        p, i = self.p, self.item; o = p.of(i); chosen = set(o['to']); self.filling = True; at = self.target; names = [i.name(s) for s in i.sources]; self.l_made.setText('\n'.join(names[:18]) + ('\n…' if len(names) > 18 else '')); self.t_targets.setText(txt('Races') if i.kind == 'hair' else txt('Give this makeup to') if i.kind == 'makeup' else txt('Give this tattoo to')); self.choices.fill(i.targets, chosen, at)
         self.fill_settings(o); self.filling = False; self.count(); self.show_tools()
     def count(self):
         self.update_history()
@@ -117,6 +117,8 @@ class MainWindow(Workshop, FromMod, Window):
             c = QComboBox(); c.addItem(txt('The closest one'), None); [c.addItem(i.name(s), [s]) for s in i.sources]; c.setCurrentIndex(0 if o['from'] is None else 1 + i.sources.index(o['from'])); c.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed); c.activated.connect(lambda _, c=c: self.change('Source', **{'from': c.currentData()[0] if c.currentData() else None})); line('Taken from', c)
         if i.kind == 'hair':
             c = QComboBox(); c.setMaxVisibleItems(20); c.addItem(txt('Keep number {n}', n=i.number), None); taken = set(self.p.pack.found['hair']) | {self.p.of(x).get('number') for x in self.p.items if x is not i}; [c.addItem(txt('Hairstyle {n}', n=n), n) for n in self.numbers() if n not in taken]; k = c.findData(o['number']) if o['number'] else 0; c.setCurrentIndex(max(k, 0)); c.setToolTip(txt('Two mods that replace the same hairstyle cannot be worn together: move one of them to another number.')); c.activated.connect(lambda _, c=c: self.change('Number', number=c.currentData())); line('Replaces', c); self._slider('Length', 'length', o['length'], 50, 150)
+            c = QComboBox(); c.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed); [c.addItem(txt('As in the mod') if k == 'strands' else txt(t), k) for k, t in dye.MODES]; c.setCurrentIndex(max(c.findData(o['colour']), 0)); c.setToolTip(txt('In the game, this is the colour of the highlights of your character. They must be switched on.')); c.activated.connect(lambda _, c=c: self.change('Second colour', colour=c.currentData())); line('Second colour', c)
+            b = QCheckBox(txt('Invert the second colour')); b.setToolTip(txt('The second colour goes where it was not.')); b.setChecked(o['swap']); b.toggled.connect(lambda v: self.change('Invert the second colour', swap=v)); self.settings.addWidget(b)
             if set(i.sources) & set(hair.CATS): b = QCheckBox(txt('Remove the Miqo’te ears')); b.setToolTip(txt('Their ears are part of the hairstyle. The Miqo’te always keep them.')); b.setChecked(o['no_ears']); b.setEnabled(o['from'] is None or o['from'] in hair.CATS); b.toggled.connect(lambda v: self.change('Ears', no_ears=v)); self.settings.addWidget(b)
         else:
             self._slider('Strength', 'strength', o['strength'], 10, 100); b = QCheckBox(txt('All the skin of the mod')); b.setToolTip(txt('Otherwise only what is drawn on the skin is taken.')); b.setChecked(o['whole']); b.toggled.connect(lambda v: self.change('Skin', whole=v)); self.settings.addWidget(b)
@@ -131,7 +133,7 @@ class MainWindow(Workshop, FromMod, Window):
     def change(self, what, **new):
         o = self.p.of(self.item)
         if any(o[k] != v for k, v in new.items()):
-            self.record(what, **new)
+            self.record(what, **new, **(self.with_target() if {'colour', 'swap'} & set(new) and not o['to'] else {}))
             if what == 'Source': QTimer.singleShot(0, self.refill)       # the box of the ears depends on it
             self.show_target()
     def refill(self):
@@ -154,8 +156,8 @@ class MainWindow(Workshop, FromMod, Window):
             o = json.loads(settings); r = {}; shapes = {}
             for k in keys:
                 if not k or k in self.shown and (k[5] == '[]' or k[:5] in self.shapes): continue
-                b = k[2]; o_ = o if b != a else {}; s = self.shapes.get(k[:5])
-                if s is None: s = preview.Hairstyle(p.pack, i.number, file, a, b, o_.get('length'), o_.get('no_ears', True)) if i.kind == 'hair' else preview.Face(p.pack, file, a, b, o_.get('whole', False), o_.get('strength', 1.), o['side']) if i.kind == 'makeup' else preview.Tattoo(p.pack, file, a, b, project.bodies(), **o_)
+                b = k[2]; o_ = {} if k is keys[0] else o; s = self.shapes.get(k[:5])
+                if s is None: s = preview.Hairstyle(p.pack, i.number, file, a, b, o_.get('length'), o_.get('no_ears', True), o_.get('colour', 'strands'), o_.get('swap', False)) if i.kind == 'hair' else preview.Face(p.pack, file, a, b, o_.get('whole', False), o_.get('strength', 1.), o['side']) if i.kind == 'makeup' else preview.Tattoo(p.pack, file, a, b, project.bodies(), **o_)
                 r[k] = s.items(json.loads(k[5])), getattr(s, 'state', None); shapes[k[:5]] = s
             return r, shapes
         self.l_view.setText(txt('Preparing the preview. The first time with a body, it takes about fifteen seconds.') if i.kind == 'tattoo' else txt('Preparing the preview…'))
@@ -169,7 +171,7 @@ class MainWindow(Workshop, FromMod, Window):
             self._said(i); after()
         def failed(m, d): self.v2.display([], []); self.l_view.setText(''); self.wanted = None; self.show_error(txt('This preview could not be made.') + '\n\n' + m, d)
         self.run_job(work, completed, failed=failed)
-    def _said(self, i): self.l_view.setText(dict(hair=txt('The colour of the hair is an example. The ears of the Viera and the horns are not shown.'), makeup=txt('The skin colour of your character is not shown.'), tattoo=txt('Shown on a dummy: the skin itself stays plain.'))[i.kind])
+    def _said(self, i): self.l_view.setText(dict(hair=txt('The two colours of the hair are examples. The ears of the Viera and the horns are not shown.'), makeup=txt('The skin colour of your character is not shown.'), tattoo=txt('Shown on a dummy: the skin itself stays plain.'))[i.kind])
     def _display(self, keys):
         for v, k in zip((self.v1, self.v2), keys): x = self.shown[k][0] if k in self.shown else []; v.display(x, [q.name for q in x])
         s = self.shape_shown = self.shapes.get(keys[1][:5]) if keys[1] else None

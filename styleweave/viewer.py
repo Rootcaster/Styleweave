@@ -2,17 +2,32 @@
 import numpy as np
 from OpenGL import GL
 from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from . import own, renderer
 BACKDROP = (.177, .184, .235)
 
 
 RUB = 'smooth_brush', *own.BRUSHES       # brushes that follow the mouse on the fabric
+
+
+def brush_cursor(ratio=1.):
+    """Paint brush whose tip is the point that is touched. Its hair has the colour of the program, and its white edge keeps it visible on dark fabric."""
+    s = 32; m = QPixmap(round(s * ratio), round(s * ratio)); m.setDevicePixelRatio(ratio); m.fill(Qt.transparent); q = QPainter(m); q.setRenderHint(QPainter.Antialiasing); q.translate(2, s - 2); q.rotate(45)       # drawn upright, the tip at the origin
+    hair, ring, handle = QPainterPath(QPointF(0, 0)), QPainterPath(), QPainterPath(); hair.cubicTo(-1.5, -4, -5.5, -5.5, -4, -13); hair.lineTo(4, -13); hair.cubicTo(5.5, -5.5, 1.5, -4, 0, 0); ring.addRect(-4, -18, 8, 5); handle.moveTo(-3.5, -18); handle.cubicTo(-4.5, -26, -1.5, -30, -1.5, -36); handle.lineTo(1.5, -36); handle.cubicTo(1.5, -30, 4.5, -26, 3.5, -18); handle.closeSubpath()
+    for path in (hair, ring, handle): q.strokePath(path, QPen(Qt.white, 4.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    for path, colour in ((handle, '#e0b070'), (ring, '#c9ccd6'), (hair, own.PALETTE[2])): q.setPen(QPen(QColor('#16161c'), 1.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); q.setBrush(QColor(colour)); q.drawPath(path)
+    q.end(); return QCursor(m, 2, s - 2)
+
+
 class Viewer(QOpenGLWidget):
     spot_clicked = Signal(str, int, object); moved = Signal(); pulled = Signal(object, object, bool); rubbed = Signal(object, bool)
     def __init__(self, heading, cam, ratio=1.):
-        super().__init__(); self.heading, self.cam, self.k = heading, cam, ratio; self.render_items = []; self.used_texts = []; self.fresh = self.shifted = False; self.painter = None; self.point = None; self.brush = None; self.grip = None; self.initial = None; self.setMinimumSize(260, 380); self.setCursor(Qt.OpenHandCursor)
+        super().__init__(); self.heading, self.cam, self.k = heading, cam, ratio; self.render_items = []; self.used_texts = []; self.fresh = self.shifted = False; self.painter = None; self.point = None; self.brush = None; self.grip = None; self.initial = None; self.setMinimumSize(260, 380)
+    @property
+    def brush(self): return self._brush       # tool that follows the mouse on this view, or None
+    @brush.setter
+    def brush(self, tool): self._brush = tool; self.setCursor(brush_cursor(self.devicePixelRatioF()) if tool else Qt.OpenHandCursor)
     def display(self, render_items, used_texts): self.render_items, self.used_texts, self.fresh = render_items, used_texts, True; self.update()
     def move(self, places):
         """New points and normals of each displayed mesh, None for those that stay where they are."""

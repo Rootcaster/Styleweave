@@ -4,7 +4,7 @@ Hair: its points move. Makeup and tattoos: the drawing slides over the skin, whi
 from functools import lru_cache
 import numpy as np
 from PIL import Image
-from . import geo, hair, makeup, races, skin
+from . import dye, geo, hair, makeup, races, skin
 # key: (name, when to use it)
 TOOLS = {
     'ears': ('Clear the ears', 'Move the hair that goes through the ears behind them or in front of them.'),
@@ -13,6 +13,7 @@ TOOLS = {
     'smooth': ('Smooth', 'Rub the hair to even out bumps and points.'),
     'erase': ('Erase', 'Rub what you want to remove.'),
     'lock': ('Remove a strand', 'Click a strand to take it off whole.'),
+    'dye': ('Colour brush', 'Rub the hair to spread the second colour.'),
     'move': ('Move', 'Exact move, in millimetres.'),
     'turn': ('Turn', 'Turn in the three directions.'),
     'size': ('Size', 'Width, height and depth, separately.'),
@@ -20,9 +21,9 @@ TOOLS = {
     'grow': ('Size', 'Enlarge or shrink the drawing around a point.'),
     'spin': ('Turn', 'Turn the drawing around a point.'),
 }
-GROUPS = dict(hair={'Usual corrections': ('ears', 'skull'), 'With the mouse': ('drag', 'smooth', 'erase', 'lock'), 'Shape': ('move', 'turn', 'size', 'volume')},
+GROUPS = dict(hair={'Usual corrections': ('ears', 'skull'), 'With the mouse': ('drag', 'smooth', 'erase', 'lock'), 'Second colour': ('dye',), 'Shape': ('move', 'turn', 'size', 'volume')},
               makeup={'With the mouse': ('drag', 'erase'), 'Place of the drawing': ('move', 'grow', 'spin')}); GROUPS['tattoo'] = GROUPS['makeup']
-RUBBED = 'smooth', 'erase'       # tools that follow the mouse
+RUBBED = 'smooth', 'erase', 'dye'       # tools that follow the mouse
 SIDES = ('behind', 'Behind the ears'), ('front', 'In front of the ears'), ('auto', 'Each strand on its side')
 
 
@@ -126,23 +127,34 @@ class Hair:
                 if live.any(): d = np.linalg.norm(C - np.array(o['at']) * [m, 1, 1], axis=1); d[~live] = 9; i = int(d.argmin()); kept = kept & (F.lab[F.w[self.T[:, 0]]] != F.lab[F.w[self.T[i, 0]]]) if d[i] < .03 else kept
         D[self.fixed] = 0; return P + D, kept
     def replay(self, ops):
-        P, kept = self.P, np.ones(len(self.T), bool)
+        P, kept = self.P, np.ones(len(self.T), bool); self.touched = []
         for o in ops:
+            if o['tool'] == 'dye': len(P) and self.touched.append(self.rubbed(P, o)); continue
             if len(self.T): P, kept = self.moved(P, o, kept)
         return P, kept
+    def rubbed(self, P, o):
+        """How much the colour brush reaches each point, and whether it takes the colour off."""
+        return np.minimum(np.max([_path(P, o, m) for m in _both(o)], 0) * 2, 1) * o['amount'] / 100, bool(o.get('off'))
+    def dyed(self, touched, mode='strands', swap=False, takes=None):
+        """Amount of second colour of each triangle, one list for each part. takes: can each part have it? All by default. The ears of the Miqo'te keep their own."""
+        r = dye.amounts(self.P, self.T, self.F.lab[self.F.w], touched, mode, swap) if len(self.T) else np.zeros(0, int); r[self.fixed[self.T].any(1)] = dye.OWN
+        if takes is not None: r[~np.array(takes, bool)[self.of]] = dye.OWN
+        return [r[self.of == k] for k in range(len(self.at) - 1)]
     def parts(self, P, kept): return [(P[a:b], kept[self.of == k]) for k, (a, b) in enumerate(zip(self.at, self.at[1:]))]
 
 
-def hairstyle(meshes, r, ops):
-    """The meshes of a model already fitted to race r, with the corrections."""
+def hairstyle(meshes, r, ops, mode='strands', swap=False, takes=()):
+    """The meshes of a model already fitted to race r, with the corrections. takes: materials that can have the second colour."""
     meshes = [m for m in meshes if m.vc]
-    if not ops or not meshes: return meshes
-    fixed = np.concatenate([_ear_points(m) if r in hair.CATS else np.zeros(m.vc, bool) for m in meshes]); H = Hair([(m.P, m.tris) for m in meshes], r, fixed); P, kept = H.replay(ops); out = []
-    for m, (Q, k) in zip(meshes, H.parts(P, kept)):
+    plain = dye.plain(mode, swap, ops)
+    if not meshes or not ops and plain: return meshes
+    fixed = np.concatenate([_ear_points(m) if r in hair.CATS else np.zeros(m.vc, bool) for m in meshes]); H = Hair([(m.P, m.tris) for m in meshes], r, fixed); P, kept = H.replay(ops); out = []; colours = [None] * len(meshes) if plain else H.dyed(H.touched, mode, swap, [m.mat in takes for m in meshes])
+    for m, (Q, k), c in zip(meshes, H.parts(P, kept), colours):
         if not k.any(): continue
         if np.abs(Q - m.P).max() > 1e-7:
             w = geo.weld_vertices(m.P); before, after = geo.normals_of(m.P, m.tris, w), geo.normals_of(Q, m.tris, w); N = m.N; m.set(0, Q); m.set(3, geo.unit(N + after - before))       # the author's shading, turned as the shape was
-        out.append(m if k.all() else hair._only(m, k))
+        if c is None or (c == dye.OWN).all(): out.append(m if k.all() else hair._only(m, k)); continue
+        for x in np.unique(c[k]).tolist(): p = hair._only(m, k & (c == x)); p.mat = dye.renamed(m.mat, x); out.append(p)       # one mesh for each amount
     return out
 def _ear_points(m): k = np.zeros(m.vc, bool); k[np.unique(m.tris[hair.ears(m)])] = True; return k
 

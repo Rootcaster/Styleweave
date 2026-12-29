@@ -1,9 +1,10 @@
 """Packs and computation, on made-up mods: nothing of the game is needed. python check_project.py"""
 import json, os, re, struct, sys, tempfile, unittest, zipfile
 from pathlib import Path
+from unittest.mock import patch
 HOME = tempfile.TemporaryDirectory(); os.environ['STYLEWEAVE_HOME'] = HOME.name; sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np
-from styleweave import config, hair, lamp, language, makeup, mdl, mod, project, retouch, skin, tex, textures, updates
+from styleweave import config, dye, hair, lamp, language, makeup, mdl, mod, project, retouch, skin, tex, textures, updates
 D = Path(HOME.name); BASE = skin.BODIES['Bibo+'][3]
 
 
@@ -102,6 +103,36 @@ class Corrections(unittest.TestCase):
         """On a flat skin, a spot goes where it is asked and the rest stays."""
         g = np.linspace(0, 1, 33); u, v = (x.ravel() for x in np.meshgrid(g, g)); i = np.arange(32 * 33).reshape(32, 33)[:, :-1].ravel(); T = np.concatenate([np.c_[i, i + 33, i + 1], np.c_[i + 1, i + 33, i + 34]]); body = dict(P=np.c_[(u - .5) * .2, (.5 - v) * .2, u * 0], T=T, UV=np.c_[u, v], W=np.ones((len(u), 1)), bones=['j_kao']); own = np.full((128, 128, 4), 120, 'u1'); done = own.copy(); done[60:68, 60:68, :3] = (200, 10, 10)
         r = retouch.redraw(done, own, retouch.slide(body, [dict(tool='move', at=[0, 0, 0], r=.05, amount=[20, 0, 0])], 128)); y, x = np.nonzero(r[..., 0] > 160); self.assertLess(abs(x.mean() - 63.5 - 12.8), 1.5); self.assertLess(abs(y.mean() - 63.5), 1); np.testing.assert_array_equal(r[:, :30], own[:, :30]); self.assertIs(retouch.redraw(done, own, retouch.slide(body, [], 128)), done)
+
+
+def hair_material(path, shader='hair.shpk'):
+    """A made-up material with one texture, the relief."""
+    names = path.encode() + b'\0' + shader.encode() + b'\0'; return struct.pack('<IHHHHBBBB', 0x1030000, 0, 0, len(names), len(path) + 1, 1, 0, 0, 0) + bytes(4) + names + struct.pack('<4HI', 0, 0, 0, 1, 0) + struct.pack('<IIBBBB', textures.NORMAL, 0, 0, 0, 0, 0)
+class SecondColour(unittest.TestCase):
+    """The second colour goes where it is asked, on the hair only, and for a race that the mod already has."""
+    def test_places(self):
+        """Left is on the positive side, inverting swaps the halves, the brush adds and removes, and what was not rubbed keeps the picture."""
+        P = np.array([[x, y, 0.] for x in (-.05, .05) for y in (0, .01, .02, .28, .29, .3)]); T = np.arange(12).reshape(4, 3); go = lambda mode, swap=False, touched=(): dye.amounts(P, T, np.zeros(12), touched, mode, swap).tolist(); top = dye.STEPS
+        self.assertEqual(go('left'), [0, 0, top, top]); self.assertEqual(go('right'), go('left', True)); self.assertEqual(go('tips'), [top, 0, top, 0]); self.assertEqual(go('strands', True), [dye.INVERTED] * 4)
+        w = np.repeat([1., 0, 0, 0], 3); self.assertEqual(go('strands', touched=[(w, False)]), [top] + [dye.OWN] * 3); self.assertEqual(go('strands', touched=[(w, False), (w, True)]), [0] + [dye.OWN] * 3)
+    def test_material(self):
+        for p in ('chara/human/c0201/obj/hair/h0009/texture/c0201h0009_hir_norm.tex', 'Chara/me/n.tex'):
+            raw = hair_material(p); l = [dye.material(raw, c) for c in (0, 4, dye.INVERTED)]; self.assertEqual(len({q for *_, q in l}), 3)
+            for new, old, q in l: self.assertEqual((len(new), old, len(q)), (len(raw), p.lower(), len(p))); self.assertEqual(textures.material(new)[2][textures.NORMAL], q)
+        self.assertTrue(dye.of_hair(raw)); self.assertFalse(dye.of_hair(hair_material('chara/a.tex', 'character.shpk'))); self.assertFalse(dye.of_hair(b''))
+    def test_race_of_the_mod(self):
+        """Changed where it is, in the pack: the hair takes the colour, the ribbon does not, and each option keeps its own picture."""
+        P, T, w = band((.06, 1.5, 0), .004, .1, 0, (1.,), 11); l = [piece(P, T, ['j_kao'], w), piece(P + (0, 0, .05), T, ['j_kao'], w)]; l[0].mat, l[1].mat = '/mt_c0201h0009_hir_b.mtrl', '/mt_c0201h0009_acc_b.mtrl'; at = 'chara/human/c0201/obj/hair/h0009/'; norm = 'chara/made/up_norm.tex'; grey = [tex.tex(np.full((16, 16, 4), v, 'u1')) for v in (60, 90)]
+        f = pack('ribbon.pmp', 4, {at + 'model/c0201h0009_hir.mdl': ('a/hair.mdl', mdl.write(l)), at + 'material/v0001/mt_c0201h0009_hir_b.mtrl': ('a/b.mtrl', hair_material(norm)), at + 'material/v0001/mt_c0201h0009_acc_b.mtrl': ('a/acc.mtrl', hair_material('chara/made/acc.tex', 'character.shpk')), norm: ('a/n.tex', grey[0])}); m = mod.Mod(f); m.groups[0]['Options'][1]['Files'][norm] = m.put(grey[1], 'n2.tex')
+        with patch.object(mod.sqpack, 'read', lambda p: None): mod.adjust_race(m, 9, '0201', colour=('left', False))
+        made = mdl.read(m.first(at + 'model/c0201h0009_hir.mdl'))[0]; self.assertEqual({x.mat for x in made}, {'/mt_c0201h0009_hir_b_dye4.mtrl', '/mt_c0201h0009_acc_b.mtrl'}); self.assertEqual(sum(len(x.tris) for x in made), 2 * len(T)); q = textures.material(m.first(at + 'material/v0001/mt_c0201h0009_hir_b_dye4.mtrl'))[2][textures.NORMAL]; seen = [np.asarray(textures.decode(m.read(n)))[0, 0].tolist() for _, _, k, n in m.files() if k == q]; self.assertEqual(len(seen), 2)
+        for a, v in zip(seen, (60, 90)): np.testing.assert_allclose(a, (v, v, 255, v), atol=2)
+    def test_only_what_changes(self):
+        """A race of the mod that is checked and left as it is does not make a pack."""
+        p = project.Project.__new__(project.Project); i = project.Item('hair', 'hair:9', ['0201'], [('', [('', '0201')]), ('', [('', '1201')])], 9); p.items = [i]; go = lambda **k: (setattr(p, 'edits', [dict(plan={'hair:9': k})]), setattr(p, 'pos', 1), bool(p.changes()))[-1]
+        self.assertFalse(go(to=['0201'])); self.assertTrue(go(to=['1201'])); self.assertTrue(go(to=['0201'], colour='left')); self.assertTrue(go(to=['0201'], edits={'0201': [dict(tool='dye')]})); self.assertFalse(go(to=[], colour='left')); self.assertEqual(p.source(i, '0201'), '0201')
+    def test_brushes_follow_the_mouse(self):
+        from styleweave import own; self.assertEqual(set(own.BRUSHES), set(retouch.RUBBED))
 
 
 if __name__ == '__main__': unittest.main()
