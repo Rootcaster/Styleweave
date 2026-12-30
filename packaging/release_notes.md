@@ -1,34 +1,31 @@
-# Patch notes · 0.3.0
+# Patch notes · 0.4.0
 
 ## English
 
 **Still in development: expect bugs.** If something looks wrong, [send me the link to the mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
 
-- **Preview colour.** Five hair colours above the preview. Your pack does not change.
-- **Duplicate a project.** In “My projects”, make a second project with the same corrections and the name you want.
-- **TexTools mods.** `.ttmp2` and `.ttmp` files open directly. Their extra settings (`.meta` files) are not kept: if a piece of the outfit does not hide as it should, import the mod into Penumbra and open it from there.
-- **Mod folders.** Besides the mods installed in Penumbra, you can choose any mod folder.
-- **Changing the language** saves your project first, then opens it again.
+- **Colour eraser.** Beside the colour brush: rub the hair to take the second colour off. It replaces the “Take the second colour off” box.
+- **Paint bucket.** Click a strand to give it the second colour, or to take it off. On the hairstyles of the game, a click often colours a larger part.
+- **Reading mods.** Some models stopped the program with “index … is out of bounds”. They now open.
+- **Memory.** A very dense hairstyle takes less of it, with the same result.
 
 ## Français
 
 **Toujours en développement : attends-toi à des bugs.** Si quelque chose s’affiche mal, [envoie-moi le lien du mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
 
-- **Couleur d’aperçu.** Cinq couleurs de cheveux au-dessus de l’aperçu. Ton pack ne change pas.
-- **Duplique un projet.** Dans « Mes projets », crée un second projet avec les mêmes retouches et le nom de ton choix.
-- **Mods TexTools.** Les fichiers `.ttmp2` et `.ttmp` s’ouvrent directement. Leurs réglages annexes (fichiers `.meta`) ne sont pas repris : si un morceau ne se cache pas comme prévu, importe le mod dans Penumbra et ouvre-le depuis là.
-- **Dossiers de mod.** En plus des mods installés dans Penumbra, tu peux choisir n’importe quel dossier de mod.
-- **Changer de langue** enregistre d’abord ton projet, puis le rouvre.
+- **Gomme de couleur.** À côté du pinceau de couleur : frotte les cheveux pour enlever la seconde couleur. Elle remplace la case qui l’enlevait avec le pinceau.
+- **Pot de peinture.** Clique sur une mèche pour lui donner la seconde couleur, ou pour l’enlever. Sur les coiffures du jeu, un clic colore souvent une plus grande partie.
+- **Lecture des mods.** Certains modèles arrêtaient le programme avec « index … is out of bounds ». Ils s’ouvrent maintenant.
+- **Mémoire.** Une coiffure très dense en prend moins, avec le même résultat.
 
 ## Deutsch
 
 **Weiterhin in Entwicklung: Rechne mit Fehlern.** Wenn etwas falsch aussieht, [schick mir den Link zum Mod](https://github.com/Rootcaster/Styleweave/issues/new?template=mod.yml).
 
-- **Vorschaufarbe.** Fünf Haarfarben über der Vorschau. Dein Paket ändert sich nicht.
-- **Projekt duplizieren.** Erstelle unter „Meine Projekte“ ein zweites Projekt mit denselben Anpassungen und einem Namen deiner Wahl.
-- **TexTools-Mods.** `.ttmp2`- und `.ttmp`-Dateien lassen sich direkt öffnen. Ihre Zusatzeinstellungen (`.meta`-Dateien) werden nicht übernommen: Wenn ein Teil nicht wie gewohnt ausgeblendet wird, importiere den Mod in Penumbra und öffne ihn von dort.
-- **Mod-Ordner.** Neben den in Penumbra installierten Mods kannst du jeden beliebigen Mod-Ordner wählen.
-- **Sprache wechseln** speichert zuerst dein Projekt und öffnet es danach wieder.
+- **Farbradierer.** Neben dem Farbpinsel: Reib über das Haar, um die zweite Farbe zu entfernen. Er ersetzt das Kästchen, das sie mit dem Pinsel entfernte.
+- **Farbeimer.** Klick auf eine Strähne, um ihr die zweite Farbe zu geben oder sie zu entfernen. Bei Frisuren des Spiels färbt ein Klick oft einen größeren Teil.
+- **Mods lesen.** Manche Modelle stoppten das Programm mit „index … is out of bounds“. Sie lassen sich jetzt öffnen.
+- **Speicher.** Eine sehr dichte Frisur braucht weniger davon, mit demselben Ergebnis.
 
 ## Download · Téléchargement
 

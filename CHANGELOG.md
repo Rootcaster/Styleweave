@@ -6,6 +6,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - “Colour eraser”, beside the colour brush: rub the hair to take the second colour off. It works on what you point at, even on the large triangles of the hairstyles of the game. It replaces the box “Take the second colour off” of the brush. Projects already saved do not change.
@@ -68,7 +70,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Tattoos carried from body to body (Bibo+ and its relatives, Gen3, TBSE, HR3, FluxHD, Otopop, bodies of the game), with their relief and their glow.
 - 3D preview next to the original, and a pack that keeps every option of the original mod.
 
-[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Rootcaster/Styleweave/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.1.0
