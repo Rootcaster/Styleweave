@@ -6,6 +6,12 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-30
+
+### Fixed
+
+- A hairstyle that brings its own moving bones keeps its movement when it is given to another race or moved to another number. It used to become rigid.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
@@ -70,7 +76,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Tattoos carried from body to body (Bibo+ and its relatives, Gen3, TBSE, HR3, FluxHD, Otopop, bodies of the game), with their relief and their glow.
 - 3D preview next to the original, and a pack that keeps every option of the original mod.
 
-[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Rootcaster/Styleweave/compare/v0.1.0...v0.2.0

@@ -1,7 +1,7 @@
 """User folders and settings."""
 import json, os, re, sys, tempfile
 from pathlib import Path
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 CONTACT = 'https://github.com/Rootcaster/Styleweave/issues/new?template={model}.yml&version={version}'
 
 
