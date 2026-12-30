@@ -2,7 +2,7 @@
 import re
 from functools import lru_cache
 import numpy as np
-from . import dye, geo, mdl, races, sqpack, textures
+from . import dye, geo, mdl, races, sqpack, swing, textures
 from .language import txt
 KEY = re.compile(r'^chara/human/c(\d{4})/obj/hair/h(\d{4})/model/c\1h\2_hir\.mdl$')
 EARS = 'ears'       # materials added for the ears of the game
@@ -108,8 +108,8 @@ def ears_for(r, h, owned):
     return next(([m.copy() for m in e[0]] for n in (h, *range(1, 13)) if (e := _game_ears(r, n)) and not e[1] & set(owned)), [])
 
 
-def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=(), colour=('strands', False), dyeable=lambda new, old: False, ears=True):
-    """raw: model of race a, hairstyle h. Returns (model for race b, [(material needed, material of the mod it copies)], skeleton needed or None, notes). number: new number of the hairstyle, the same by default. length: 1 is the usual one for this race. no_ears: those of the Miqo'te do not go to the other races. ops: corrections made by hand, see retouch.py. owned: files that the mod replaces. colour: place of the second colour, see dye.py; its materials are added to the list. dyeable: can this material, copied from that one, take it?"""
+def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=(), colour=('strands', False), dyeable=lambda new, old: False, ears=True, skeletons=None):
+    """raw: model of race a, hairstyle h. Returns (model for race b, [(material needed, material of the mod it copies)], skeleton needed or None, notes). number: new number of the hairstyle, the same by default. length: 1 is the usual one for this race. no_ears: those of the Miqo'te do not go to the other races. ops: corrections made by hand, see retouch.py. owned: files that the mod replaces. colour: place of the second colour, see dye.py; its materials are added to the list. dyeable: can this material, copied from that one, take it? skeletons: those of the mod, see swing.py; the files to add are in the notes, under “skeleton”."""
     n = number or h; meshes, extra = mdl.read(raw); notes = {}
     if no_ears and a in CATS and b not in CATS: meshes = without_ears(meshes)
     if not [m for m in meshes if m.vc]: raise ValueError(txt('Nothing remains of this hairstyle: keep at least one strand.'))
@@ -120,8 +120,8 @@ def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=
             N = geo.unit(np.einsum('vij,vj->vi', np.linalg.inv(L).transpose(0, 2, 1), m.N)); m.set(3, N)
             if len(m.base): m.delta = np.einsum('vij,vj->vi', L[m.base], m.delta)
     p, q = np.concatenate(P), np.concatenate(Q); at = np.cumsum([0] + [len(x) for x in Q]); T = np.concatenate([m.tris + k for m, k in zip(meshes, at)])
-    k = usual_length(a, b) * (length or 1)
-    if k != 1: q = shorten(q, b, k)
+    size = usual_length(a, b) * (length or 1)
+    down = lambda x: shorten(x, b, size) if size != 1 else x; q = down(q)
     up, way = lift(p, q, a, b) if a != b else (np.zeros(len(q)), q); raised = up > 0
     if raised.any():
         F = geo.Fabric(p, T); H = np.zeros(F.n); np.maximum.at(H, F.w, up); D = F.average(way * up[:, None]); D = geo.unit(F.smooth_out(D, 6)) ; H = F.slope(H, F.average(q), .25, 30); q = q + (D * H[:, None])[F.w]
@@ -136,14 +136,13 @@ def convert(raw, a, b, h, number=None, length=None, no_ears=True, owned=(), ops=
         if old not in seen: seen.add(old); folder = lambda r, x: f'chara/human/c{r}/obj/hair/h{x:04}/material/v0001'; wanted.append((folder(races.owner(b, n), n) + new, folder(k[1], int(k[2])) + old))
     skeleton = None
     if every:
-        now = races.hair_skeletons().get((b, n)); fits = lambda s: s is not None and (x := races.skeleton_bones(b, s)) is not None and set(every) <= x
-        if not fits(now):
-            tries = [int(o[6:10]) for o in every] + [races.hair_skeletons().get((a, h))]; skeleton = next((s for s in dict.fromkeys(tries) if fits(s)), None)
-            if skeleton is None:       # no skeleton of this race knows these bones: the hair follows the head, without moving on its own
-                notes['still'] = every
-                for m in meshes:
-                    if m.vc and set(m.bones) & set(every):
-                        W = m.weights(); keep = [o for o in m.bones if o not in every]; names = keep if 'j_kao' in keep else [*keep, 'j_kao']; V = np.zeros((m.vc, len(names))); V[:, :len(keep)] = W[:, [m.bones.index(o) for o in keep]]; V[:, names.index('j_kao')] += W[:, [m.bones.index(x) for x in m.bones if x in every]].sum(1); m.set_weights(names, V)
+        known = skeletons or swing.Skeletons(); got = swing.find(known, every, a, b, h, n, down)
+        if got: skeleton = None if got[0] == races.hair_skeletons().get((b, n)) == known.number(b, n) else got[0]; notes['skeleton'] = got[1]
+        else:       # nothing knows these bones: the hair follows the head, without moving on its own
+            notes['still'] = every
+            for m in meshes:
+                if m.vc and set(m.bones) & set(every):
+                    W = m.weights(); keep = [o for o in m.bones if o not in every]; names = keep if 'j_kao' in keep else [*keep, 'j_kao']; V = np.zeros((m.vc, len(names))); V[:, :len(keep)] = W[:, [m.bones.index(o) for o in keep]]; V[:, names.index('j_kao')] += W[:, [m.bones.index(x) for x in m.bones if x in every]].sum(1); m.set_weights(names, V)
     if b in CATS and a not in CATS and ears:       # their material goes into the pack: the game may not find the one of another hairstyle
         own = races.owner(b, n); l = ears_for(b, n, owned); mats = list(dict.fromkeys(m.mat for m in l)); wanted += [(f'chara/human/c{own}/obj/hair/h{n:04}/material/v0001/mt_c{own}h{n:04}_{EARS}{i}.mtrl', x) for i, x in enumerate(mats)]
         for m in l: m.mat = f'/mt_c{own}h{n:04}_{EARS}{mats.index(m.mat)}.mtrl'

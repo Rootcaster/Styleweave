@@ -1,5 +1,5 @@
 """What the game knows about its races: how a head or a body changes from one to the other, which skeleton a hairstyle uses, who owns its materials. Everything is read from the installation of the user."""
-import re, struct
+import struct
 from functools import lru_cache
 import numpy as np
 from . import hktag, sqpack
@@ -51,14 +51,6 @@ def hair_skeletons():
     """{(race, hairstyle): number of its skeleton}"""
     b = sqpack.read('chara/xls/charadb/hairSkeletonTemplate.est'); n = struct.unpack_from('<I', b)[0]; k = struct.unpack_from(f'<{2 * n}H', b, 4); v = struct.unpack_from(f'<{n}H', b, 4 + 4 * n)
     return {(f'{k[2 * i + 1]:04}', k[2 * i]): v[i] for i in range(n)}
-
-
-@lru_cache(None)
-def skeleton_bones(race, number):
-    """Names of the bones of a hair skeleton of the game, or None if this race does not have it."""
-    try: b = sqpack.read(f'chara/human/c{race}/skeleton/hair/h{number:04}/skl_c{race}h{number:04}.sklb')
-    except (OSError, ValueError, struct.error): return None
-    return None if b is None else frozenset(x.decode() for x in re.findall(rb'j_ex_h\d{4}_\w+|j_\w+|n_\w+', b))
 
 
 def exists(path):

@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
-from . import dye, hair, lamp, makeup, mdl, races, retouch, skin, sqpack, tex, textures, updates
+from . import dye, hair, lamp, makeup, mdl, races, retouch, skin, sqpack, swing, tex, textures, updates
 from .language import txt
 norm = lambda n: n.replace('\\', '/').lower()
 FOLDER = f'{updates.NAME.lower()}/'
@@ -165,8 +165,9 @@ def add_races(mod, h, a, targets, length=None, say=quiet, no_ears=True, ops=None
     for b in targets:
         every = []; say(txt(races.RACES[b]))
         for g, o, n in at:
-            if (n, b) not in done: done[n, b] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()), colour, can, ears=ears)
-            raw, wanted, skeleton, notes[b] = done[n, b]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl')}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; added_ears = [w for w in wanted if f'_{hair.EARS}' in w[0] and not dye.NAME.search(w[0])]; new.update({p: mod.put(sqpack.read(q), p.split('/')[-1]) for p, q in added_ears}); every += [w for w in wanted if w not in every and w not in added_ears and not dye.NAME.search(w[0])]; dyes += [w for w in wanted if dye.NAME.search(w[0])]
+            s = swing.Skeletons(mod, o); q = n, b, s.key()
+            if q not in done: done[q] = hair.convert(mod.read(n), a, b, h, None, length, no_ears, owned, (ops or {}).get(b, ()), colour, can, ears=ears, skeletons=s)
+            raw, wanted, skeleton, notes[b] = done[q]; new = {hair.key(b, h): mod.put(raw, f'c{b}h{h:04}_hir.mdl'), **{p: mod.put(x, p.split('/')[-1]) for p, x in notes[b].get('skeleton', {}).items()}}; est = [dict(Type='Est', Manipulation=dict(**races.for_penumbra(b), SetId=h, Slot='Hair', Entry=skeleton))] if skeleton is not None else []; added_ears = [w for w in wanted if f'_{hair.EARS}' in w[0] and not dye.NAME.search(w[0])]; new.update({p: mod.put(sqpack.read(q), p.split('/')[-1]) for p, q in added_ears}); every += [w for w in wanted if w not in every and w not in added_ears and not dye.NAME.search(w[0])]; dyes += [w for w in wanted if dye.NAME.search(w[0])]
             if g and _by_race(g):
                 name = races.RACES[b]; there = next((x for x in g['Options'] if x['Name'] == name), None)
                 if there: continue
@@ -234,7 +235,7 @@ def renumber(mod, h, n):
             if m and int(m[3]) == h:
                 k = m[1] + new.decode() + m[4].replace(old.decode(), new.decode())
                 if file and k.endswith('.mdl'):
-                    if (file, a) not in seen: raw, l, bones[a], _ = hair.convert(mod.read(file), a, a, h, n); wanted.update(l); seen[file, a] = mod.put(raw, f'c{a}h{n:04}_hir.mdl')
+                    if (file, a) not in seen: raw, l, bones[a], _ = hair.convert(mod.read(file), a, a, h, n, skeletons=swing.Skeletons(mod, o)); wanted.update(l); seen[file, a] = mod.put(raw, f'c{a}h{n:04}_hir.mdl')
                     v = seen[file, a]
             if file and k.endswith('.mtrl'):
                 if file not in seen: b = mod.read(file); c = re.sub(rb'(chara/human/c\d{4}/obj/hair/)' + old + rb'(/texture/[^\0]+)', moved, b); seen[file] = v if b == c else mod.put(c, Path(k).name)
