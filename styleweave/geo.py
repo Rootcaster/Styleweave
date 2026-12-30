@@ -3,6 +3,7 @@ import threading
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 _run = ThreadPoolExecutor(6); _here = threading.local()
+PAIRS = 1_000_000       # compared at once by each of the threads: about 100 MB
 
 
 def interruptible(tick, f):
@@ -46,6 +47,14 @@ class Grid:
             e = c[:, :2] + d; ok = np.flatnonzero(z & (e >= 0).all(1) & (e < self.dim[:2]).all(1)); k = (e[ok, 0] * self.dim[1] + e[ok, 1]) * self.dim[2]
             a = np.searchsorted(self.keys, k + lo[ok], 'left'); n = np.searchsorted(self.keys, k + hi[ok], 'right') - a; m = n > 0; yield ok[m], a[m], n[m]
 
+    def _shares(self, Q):
+        """Points of Q to handle together: 1500, or fewer where the fabric is so dense that their pairs would fill the memory."""
+        n = np.zeros(len(Q), np.int64); r = []       # the longest column of each point: the columns are compared one after the other
+        for rows, _, k in self._columns(Q): n[rows] = np.maximum(n[rows], k)
+        for s in blocks(len(Q), 1500):
+            t = np.cumsum(n[s]); parts = int(t[-1] // PAIRS) + 1; cuts = [s.start, *(s.start + np.unique(np.searchsorted(t, np.arange(1, parts) * (t[-1] / parts)))).tolist(), s.stop]; r += [slice(a, b) for a, b in zip(cuts, cuts[1:]) if b > a]
+        return r
+
     def closest(self, Q, allow=None):
         """Index of the nearest point (-1 if none) and distance. allow(i, j) -> mask of permitted pairs."""
         _pause()
@@ -75,7 +84,7 @@ class Grid:
                     m = allow(i, j); i, j, d = i[m], j[m], d[m]
                     if not len(i): continue
                 first = np.flatnonzero(np.r_[True, i[1:] != i[:-1]]); low = np.minimum.reduceat(d, first); k = np.flatnonzero(d == np.repeat(low, np.diff(np.r_[first, len(i)]))); k = k[np.r_[True, i[k][1:] != i[k][:-1]]]; idx[i[k]] = j[k]; best[i[k]] = d[k]
-        for _ in _run.map(f, blocks(len(Q), 1500)): _pause()
+        for _ in _run.map(f, self._shares(Q)): _pause()
         return idx, np.where(idx < 0, np.inf, np.sqrt(best))
 
 

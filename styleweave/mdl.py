@@ -113,7 +113,7 @@ def read(b):
     for o, first, _, _, n, _, _ in shapes:
         for start, count, at in shape_meshes[first:first + n]: keys.setdefault(start, []).append((name(o), values[at:at + count, 0], values[at:at + count, 1]))
     end = 0x44 + stack + runtime; bb = {n: bytes(b[end - (bonec - i) * 32: end - (bonec - i) * 32 + 32]) for i, n in enumerate(bones)}
-    vdo, ido = lod[18], lod[19]; out = []
+    head = struct.unpack_from('<6I', b, 16); vdo, ido = (head[0], head[3]) if head[0] and head[3] else (lod[18], lod[19]); out = []       # as the game does: some tools moved the data without correcting the second address, the one of the level of detail
     for mi in range(lod[0], lod[0] + lod[1]):
         m = meshes[mi]; vc = m[0]; ic = m[2]; start = m[7]; nst = max(e[0] for e in decls[mi]) + 1
         streams = [b[vdo + m[8 + k]: vdo + m[8 + k] + vc * m[11 + k]] for k in range(nst)]
