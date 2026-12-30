@@ -6,6 +6,13 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
+### Fixed
+
+- On Linux, the window stayed black under Wayland with an NVIDIA graphics card: the program now asks for desktop OpenGL, not OpenGL ES.
+- On Linux, when the graphics driver refuses OpenGL 3.3, the program tries OpenGL 3.0, X11, then software drawing. If nothing works, a message says so.
+
 ## [0.4.1] - 2026-12-30
 
 ### Fixed
@@ -76,7 +83,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Tattoos carried from body to body (Bibo+ and its relatives, Gen3, TBSE, HR3, FluxHD, Otopop, bodies of the game), with their relief and their glow.
 - 3D preview next to the original, and a pack that keeps every option of the original mod.
 
-[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Rootcaster/Styleweave/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.4.2
 [0.4.1]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Rootcaster/Styleweave/releases/tag/v0.3.0

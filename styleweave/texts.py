@@ -1,5 +1,6 @@
 """Translations: English text -> (French, German). Checked by check_texts.py."""
 TEXTS = {
+    'The 3D display does not start on this computer: the graphics driver is missing, too old or badly installed. Update or reinstall it, together with Mesa, then try again.': ('L’affichage 3D ne démarre pas sur cet ordinateur : le pilote de la carte graphique est absent, trop ancien ou mal installé. Mets-le à jour ou réinstalle-le, ainsi que Mesa, puis réessaie.', 'Die 3D-Anzeige startet auf diesem Computer nicht: Der Grafiktreiber fehlt, ist zu alt oder falsch installiert. Aktualisiere ihn oder installiere ihn neu, ebenso Mesa, und versuche es dann erneut.'),
     'Apply adds a new correction.': ('Appliquer ajoute une retouche à la précédente.', 'Anwenden fügt eine Korrektur hinzu.'),
     'Reuse values': ('Reprendre les valeurs', 'Werte übernehmen'),
     'Undone: {change}': ('Annulé · {change}', 'Rückgängig · {change}'),

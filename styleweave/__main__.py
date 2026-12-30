@@ -4,7 +4,7 @@ import argparse, os, sys
 
 def _arguments():
     p = argparse.ArgumentParser(prog='styleweave', description='Gives the hairstyles, makeup and tattoos of FFXIV mods to every race.')
-    p.add_argument('file', nargs='?', help='mod to open (.pmp or .zip)'); p.add_argument('--lang', choices=('en', 'fr', 'de')); p.add_argument('--self-test', action='store_true', help='check that the program is complete'); p.add_argument('--log', help='write messages to this file')
+    p.add_argument('file', nargs='?', help='mod to open (.pmp or .zip)'); p.add_argument('--lang', choices=('en', 'fr', 'de')); p.add_argument('--try-display', type=int, help=argparse.SUPPRESS); p.add_argument('--self-test', action='store_true', help='check that the program is complete'); p.add_argument('--log', help='write messages to this file')
     return p.parse_args()
 
 
@@ -20,11 +20,16 @@ def main():
     a = _arguments()
     if a.log: sys.stdout = sys.stderr = open(a.log, 'w', encoding='utf-8', buffering=1)
     if a.log: import faulthandler; faulthandler.enable(sys.stderr)                               # leave a trace after a hard crash
+    if a.try_display: from styleweave import gl_linux; return gl_linux.try_display(a.try_display)
     if hasattr(os, 'nice'): os.nice(5)
     from styleweave import config, language
     language.choose(a.lang or config.read_data().get('language') or language.system_language())
-    if a.self_test: from styleweave.self_check import self_check; return self_check()
+    if a.self_test:
+        from styleweave import gl_linux; from styleweave.self_check import self_check
+        gl_linux.choose(); return self_check()
     if a.lang: config.remember(language=a.lang)
+    from styleweave import gl_linux
+    if not gl_linux.choose(): return gl_linux.explain(a.lang)
     from styleweave.interface import main as open_project
     return open_project(a.file, a.lang)
 

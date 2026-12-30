@@ -1,7 +1,7 @@
 """3D rendering (OpenGL 3.0 or later) shared by the window and the comparison pictures."""
 import ctypes
 import numpy as np
-from . import gl_windows
+from . import gl_linux, gl_windows
 SOFTWARE = gl_windows.choose_renderer()          # before any import of OpenGL.GL: that is when PyOpenGL picks its library
 from OpenGL import GL, contextdata
 from PySide6.QtCore import QSize
@@ -23,7 +23,8 @@ void main(){ vec3 n=normalize(N); vec4 k=colour; float gloss=.12; float sharp=40
 
 
 def format_gl():
-    f = QSurfaceFormat(); f.setVersion(3, 3); f.setProfile(QSurfaceFormat.CoreProfile); f.setDepthBufferSize(24); f.setSamples(4); return f
+    f = QSurfaceFormat(); f.setRenderableType(QSurfaceFormat.OpenGL)       # otherwise Qt asks NVIDIA drivers for OpenGL ES under Wayland, which has no version 3.3
+    f.setVersion(*divmod(gl_linux.LEVEL, 10)); gl_linux.LEVEL > 31 and f.setProfile(QSurfaceFormat.CoreProfile); f.setDepthBufferSize(24); f.setSamples(4); return f
 
 
 class RenderItem:
